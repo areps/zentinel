@@ -210,7 +210,7 @@ The bot must be a member of every channel used.
 
 `include_text` is `true` in the example and `false` if left out.
 
-* `true`: cards hold message details, including user IDs and resource names. `ICH408I` and `IEF450I` get a short summary. Other messages show their text. `alerts.log` keeps the text.
+* `true`: cards hold message details, including user IDs and resource names. `ICH408I` and `IEF450I` get a short summary, and `IEA995I` shows only its completion code. Other messages show their text. `alerts.log` keeps the text.
 * `false`: cards hold a title, message ID, job ID and time. No message text is kept. A message ID that you add yourself shows only as `Console message`.
 
 ### Health Checker alerts

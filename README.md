@@ -54,7 +54,7 @@ When a standing problem goes away, a green card says `Resolved:` and the title o
 | Short spike | CPU and central storage must stay high for 3 checks in a row | |
 | Many problems at first start | A collector with more than 3 standing problems on its first run sends one summary card | |
 | Repeated event | The same message again (same ID and text, apart from times) is only counted. One card gives the count later | `repeat_minutes`: 60 |
-| Flood | Messages get a limited number of cards an hour for each subject and severity. One card says how many were held back. Standing problems are never held | `max_per_hour`: 20 |
+| Flood | Messages get a limited number of cards an hour for each subject and severity. A card says so as soon as the limit is reached, and another later says how many were held back. Standing problems are never held | `max_per_hour`: 20 |
 | Broken collector | One card after it has failed 3 times in a row, resolved after `clear_after` good checks | |
 
 `Resolved` cards are never held back. Cards that are ready at the same time are sent together in as few Discord messages as possible. The three settings are in the `limits` block of the settings file.
