@@ -21,7 +21,7 @@ The repeat limits are covered by unit tests; inside the started task they have n
 | Z7a | Parse a day of real SYSLOG, including `*` and `+` flagged lines | flagged messages are read | pass (`*` sits one column left of the text; covered by a unit test) |
 | Z8 | Repeat Z2 to Z4 as `ZENTDEV` | same results | pass |
 | Z9 | Send real alerts with a real token to subject channels | each appears in its subject's channel, pings nobody | partly: real `security` alerts sent; the other channel has had a test message only |
-| Z10 | `S ZENTINEL`, then create the stop file | starts, ends with return code 0 | partly: starts and runs under `ZENTSTC`; the stop file has not been tried |
+| Z10 | `S ZENTINEL`, then create the stop file | starts, ends with return code 0 | pass |
 | Z11 | Stop a harmless watched task, then start it | one "raised", one "cleared" | open |
 | Z12 | Cause a refused access with a test ID | one `ICH408I` alert; the user ID and resource appear only when `include_text` is on | pass (refused command, and refused directory listing) |
 | Z13 | Run `DCOLLECT` through `mvscmdauth` as a restricted development user | volume records for SMS and non-SMS volumes | pass (26 volumes, about 7 seconds) |

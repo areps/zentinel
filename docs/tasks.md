@@ -13,13 +13,13 @@
 - [x] Create the Discord bot; store the development token; send real alerts
 - [x] Install the procedure (`host/ZENTINEL.jcl`) and start it as a started task
 - [x] Disk volume alerts in the started task
+- [x] Stop the started task with the stop file
 - [x] Utilization bars, slash commands `/system`, `/storage`, `/users`
 
 ## Next
 
 - [ ] Try each slash command from Discord
 - [ ] Check the repeat limits inside the started task
-- [ ] Stop the started task with the stop file
 - [ ] Heartbeat message, so that silence can be told apart from "all is well"
 
 ## Later

@@ -143,7 +143,7 @@ Set `discord.commands` to `true` and restart the task. Zentinel then keeps one o
 | Crash details | the `STDERR` DD |
 | Alert history | `/u/zentinel/var/alerts.log`, readable by `ZENTSTC` and superusers |
 
-* **Stop file.** Zentinel looks for it while it waits between cycles. During a cycle, it stops after that cycle. A stop file left from before is removed at start. Stopping with the stop file has not yet been tried on the started task.
+* **Stop file.** Zentinel looks for it while it waits between cycles. During a cycle, it stops after that cycle. A stop file left from before is removed at start. On the started task it ends with return code 0, so prefer it to a cancel.
 * **`P ZENTINEL`** is not handled.
 * **Cancel.** State is saved in each cycle. If you cancel while cards are being sent, a card can arrive twice.
 * **Change settings.** Settings are read at start only. Stop, edit, start.

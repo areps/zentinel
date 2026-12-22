@@ -110,7 +110,7 @@ You need z/OS with IBM Open Enterprise SDK for Python 3.11, ZOAU, SDSF and SSH, 
 | Stop | create the stop file: `touch /u/zentinel/var/stop` |
 | Cancel | `C ZENTINEL` |
 
-`P ZENTINEL` is not handled. The stop file has not yet been tried on the started task. See [Operate](docs/setup.md#operate) and [Troubleshoot](docs/setup.md#troubleshoot).
+Prefer the stop file: the task ends with return code 0, while a cancel ends it with abend S222. `P ZENTINEL` is not handled. See [Operate](docs/setup.md#operate) and [Troubleshoot](docs/setup.md#troubleshoot).
 
 ## Security
 
