@@ -5,6 +5,7 @@
   "limits": { "repeat_minutes": 60, "clear_after": 3, "max_per_hour": 20 },
   "discord": {
     "channel_id": "000000000000000000",
+    "commands": false,
     "token_file": "/u/zentinel/secrets/discord.token",
     "ca_file": "/etc/cacert.pem"
   },

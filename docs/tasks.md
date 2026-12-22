@@ -12,10 +12,13 @@
 - [x] Dry run as `ZENTDEV` with no failed collector and no `ICH408I`
 - [x] Create the Discord bot; store the development token; send real alerts
 - [x] Install the procedure (`host/ZENTINEL.jcl`) and start it as a started task
+- [x] Disk volume alerts in the started task
+- [x] Utilization bars, slash commands `/system`, `/storage`, `/users`
 
 ## Next
 
-- [ ] Run the repeat limits and disk volume alerts inside the started task
+- [ ] Try each slash command from Discord
+- [ ] Check the repeat limits inside the started task
 - [ ] Stop the started task with the stop file
 - [ ] Heartbeat message, so that silence can be told apart from "all is well"
 

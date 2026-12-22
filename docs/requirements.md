@@ -13,6 +13,7 @@
 | F7 | send alerts as a Discord bot, to a channel per subject: security, health, performance |
 | F8 | run as a started task that an operator can start and stop (later for `P`) |
 | F9 | alert when an online disk volume, SMS or non-SMS, passes a warning or high limit |
+| F10 | answer slash commands with a report of system status, disk space or logged-on users, when turned on |
 
 ## Behaviour
 
@@ -39,6 +40,7 @@
 | S5 | use HTTPS with certificate and host name verification |
 | S6 | open no inbound port |
 | S7 | never ping users or roles from alert text |
+| S8 | take no input from Discord into any command; offer commands only to those allowed, and only in the alert channels |
 
 ## Out of scope
 

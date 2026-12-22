@@ -140,10 +140,16 @@ class Pipeline:
         if quiet:
             worst = max((item.severity for item in due.values()), key=rank)
             ordered = sorted(due.values(), key=lambda item: -rank(item.severity))
-            titles = [item.title for item in ordered[:15]]
+            # Utilisation problems are drawn as bars, the others listed by title.
+            bars = [[i.fields["subject"], i.fields["percent"], i.severity] for i in ordered[:15] if "percent" in i.fields]
+            titles = [item.title for item in ordered[:15] if "percent" not in item.fields]
             if len(ordered) > 15:
                 titles.append(f"and {len(ordered) - 15} more, see alerts.log")
-            fields = {"source": source, "count": len(due), "text": "\n".join(titles)}
+            fields = {"source": source, "count": len(due)}
+            if bars:
+                fields["gauges"] = bars
+            if titles:
+                fields["text"] = "\n".join(titles)
             new += [self._alert(source, "raised", item.severity, item.title, item.fields) for item in ordered]
             new.append(self._queue(source, "raised", worst, "Standing problems at start", fields))
 

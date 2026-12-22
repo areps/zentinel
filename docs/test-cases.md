@@ -2,11 +2,11 @@
 
 ## Automated (`python -m unittest discover -s tests -t .`)
 
-Command allow-list, each parser, spoofed messages, message summaries, SMS and non-SMS volume records, limits, unreadable output, state transitions, repeat counting, flickering problems, spikes, hourly limit, restart, collector isolation, token file checks, Discord request shape, card layout, channel routing, rate limit, bad token, message size, configuration checks.
+Command allow-list, each parser, spoofed messages, message summaries, SMS and non-SMS volume records, limits, unreadable output, state transitions, repeat counting, flickering problems, spikes, hourly limit, restart, collector isolation, token file checks, Discord request shape, card layout, channel routing, rate limit, bad token, message size, configuration checks, utilization bars, the three reports, slash command checks, WebSocket frames, Gateway handling.
 
 ## On z/OS
 
-The repeat limits and disk volume alerts are covered by unit tests. They have not yet run inside the started task.
+The repeat limits are covered by unit tests; inside the started task they have not been checked one by one.
 
 | ID | Steps | Expected | Result |
 |---|---|---|---|
@@ -25,3 +25,9 @@ The repeat limits and disk volume alerts are covered by unit tests. They have no
 | Z11 | Stop a harmless watched task, then start it | one "raised", one "cleared" | open |
 | Z12 | Cause a refused access with a test ID | one `ICH408I` alert; the user ID and resource appear only when `include_text` is on | pass (refused command, and refused directory listing) |
 | Z13 | Run `DCOLLECT` through `mvscmdauth` as a restricted development user | volume records for SMS and non-SMS volumes | pass (26 volumes, about 7 seconds) |
+| Z14 | Disk volume alerts in the started task | one summary card at first start | pass |
+| Z15 | As the development user, a display command that needs more than READ | an `ICH408I` card with resource, intent and profile as in SYSLOG | pass |
+| Z16 | As the development user, open a data set that refuses that user (nothing is read) | `ICH408I` in SYSLOG, summarized with resource, intent and profile | pass (summary checked against SYSLOG) |
+| Z17 | Build the three reports on z/OS | real values, no error | pass |
+| Z18 | Connect to the Gateway and register the commands | connected, three commands listed | pass |
+| Z19 | A person types each command | the report appears | not yet run |

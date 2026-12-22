@@ -10,8 +10,9 @@ import sys
 import threading
 import time
 
-from . import __version__, config, discord
+from . import __version__, config, discord, gateway
 from .collectors import ALL
+from .commands import Commands
 from .pipeline import Pipeline
 
 log = logging.getLogger("zentinel")
@@ -73,6 +74,17 @@ def record(path, alerts):
             handle.write(json.dumps(alert.to_dict()) + "\n")
 
 
+def start_gateway(settings, sender):
+    """Show the bot online and answer its slash commands, in a second thread."""
+    commands = Commands(sender, settings)
+    thread = gateway.Gateway(
+        lambda: discord.read_token(sender.token_file), sender.context, settings["system_alias"],
+        commands.ready, commands.interaction,
+    )
+    thread.start()
+    return thread
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="zentinel", description="z/OS monitoring agent")
     parser.add_argument("--config", required=True)
@@ -116,6 +128,10 @@ def main(argv=None):
         signal.signal(number, lambda *_: stopping.set())
 
     log.info("zentinel %s started", __version__)
+    online = None
+    # Only the long-running agent goes online: a second connection would answer twice.
+    if settings["discord"].get("commands") and not (args.dry_run or args.once):
+        online = start_gateway(settings, sender)
     while not stopping.is_set():
         new = collect_once(settings, pipeline)
         if args.dry_run:
@@ -148,6 +164,9 @@ def main(argv=None):
                 stopping.set()
             if stopping.wait(1):
                 break
+    if online:
+        online.stop()
+        online.join(5)
     log.info("zentinel stopped")
     return 0
 

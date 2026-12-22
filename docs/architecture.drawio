@@ -173,6 +173,12 @@
         <mxCell id="e_push" value="push" style="endArrow=block;endFill=1;html=1;rounded=0;strokeColor=#555555;fontSize=12;labelBackgroundColor=#ffffff;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="d_git" target="d_github">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
+        <mxCell id="commands" value="&lt;b style=&quot;font-size:15px&quot;&gt;Slash commands&lt;/b&gt; (optional, second thread)&lt;br&gt;gateway connection, then a read-only report:&lt;br&gt;/system, /storage, /users" style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=13;" vertex="1" parent="stc">
+          <mxGeometry x="350" y="40" width="470" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="e_commands" value="WebSocket opened by Zentinel:&lt;br&gt;commands in, reports out" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;fontSize=12;startArrow=classic;startFill=1;exitX=1;exitY=0.5;entryX=0.5;entryY=0;" edge="1" parent="1" source="commands" target="discord">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
       </root>
     </mxGraphModel>
   </diagram>

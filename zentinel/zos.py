@@ -8,14 +8,20 @@ refuses everything else. It also runs one fixed REXX exec that only reads.
 import os
 import subprocess
 import tempfile
+import threading
 
 ALLOWED_COMMANDS = (
     "$D SPOOLDEF",
     "D A,ALL",
     "D ASM",
+    "D TS,L",
 )
 # A fixed path inside this installation. It is run without arguments.
 HEALTH_EXEC = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "host", "health-checks.rexx")
+
+
+# The monitoring loop and a slash command report must not run commands at once.
+ONE_AT_A_TIME = threading.Lock()
 
 
 class CommandError(RuntimeError):
@@ -30,18 +36,27 @@ def is_allowed(command):
 def _run(argv, timeout):
     # An argument list, never a shell string: "$D" must reach JES2, not a shell.
     try:
-        done = subprocess.run(argv, capture_output=True, timeout=timeout)
+        with ONE_AT_A_TIME:
+            done = subprocess.run(argv, capture_output=True, timeout=timeout)
     except (OSError, subprocess.TimeoutExpired) as error:
         raise CommandError(f"{argv[0]} failed: {type(error).__name__}") from error
     if done.returncode != 0:
         raise CommandError(f"{argv[0]} ended with return code {done.returncode}")
-    return done.stdout.decode("utf-8", "replace")
+    output = done.stdout
+    # Some z/OS UNIX commands write EBCDIC into a pipe: its newline is x'15'.
+    ebcdic = b"\x15" in output and b"\n" not in output
+    return output.decode("cp1047" if ebcdic else "utf-8", "replace")
 
 
 def operator_command(command, timeout=60):
     if not is_allowed(command):
         raise CommandError(f"command is not on the display-only list: {command!r}")
     return _run(["opercmd", command], timeout)
+
+
+def sessions(timeout=60):
+    """Who is logged on to a UNIX terminal."""
+    return _run(["who"], timeout)
 
 
 def health_checks(timeout=60):
@@ -62,7 +77,8 @@ def volume_records(timeout=300):
             f"--outfile={report},recfm=vb,lrecl=32756,blksize=32760,filedata=binary",
         ]
         try:
-            done = subprocess.run(argv, input=DCOLLECT.encode("ascii"), capture_output=True, timeout=timeout)
+            with ONE_AT_A_TIME:
+                done = subprocess.run(argv, input=DCOLLECT.encode("ascii"), capture_output=True, timeout=timeout)
         except (OSError, subprocess.TimeoutExpired) as error:
             raise CommandError(f"mvscmdauth failed: {type(error).__name__}") from error
         # 4 and 8 mean that some volume could not be read; the others are reported.

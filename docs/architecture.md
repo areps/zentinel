@@ -25,11 +25,15 @@ An alert that cannot be sent stays in the queue and is tried again in the next c
 |---|---|
 | `__main__.py` | the loop, stop handling, delivery, local log, dry run |
 | `config.py` | load and check the JSON settings |
-| `zos.py` | the only place that runs commands and programs |
+| `zos.py` | the only place that runs commands and programs, one at a time |
 | `collectors/*.py` | read one source, parse it, apply limits |
 | `alerts.py` | the alert types, and which subject an alert belongs to |
 | `pipeline.py` | find new and cleared problems, limit repeats, queue |
-| `discord.py` | build the cards, batch them, send, handle rate limits |
+| `discord.py` | build the cards and bars, batch them, send, handle rate limits |
+| `websocket.py` | a small WebSocket client, because the standard library has none |
+| `gateway.py` | the connection that shows the bot online and receives commands, in its own thread |
+| `commands.py` | register the slash commands, check who asks, post the answer |
+| `reports.py` | the reports behind the commands |
 
 A collector is one function: `collect(settings)` returns `(conditions, events)` or raises an error. It raises when it cannot read its source, so a broken source is never taken to mean "all is well".
 
@@ -43,6 +47,12 @@ A collector is one function: `collect(settings)` returns `(conditions, events)` 
 | `dasd` | `mvscmdauth` running IDCAMS with `DCOLLECT ... VOLUMES(*) NODATAINFO`, into a temporary file |
 
 `resources` also reads CPU and central storage from two z/OS control blocks in memory, without a command.
+
+The reports also run `D TS,L` and the UNIX command `who`.
+
+## Slash commands
+
+Discord can deliver a command in two ways: by calling a web address of the application, or over a connection that the application opens. Zentinel uses the second, so nothing has to listen on z/OS. The thread identifies with no intents, so it receives no messages or member data, only its commands. It answers within three seconds that it is working, then puts the report in that answer. If the connection breaks it tries again, waiting longer each time, up to 5 minutes. A refused token ends the thread; the monitoring goes on.
 
 ## Files it keeps
 
@@ -74,6 +84,6 @@ All are in `state_dir` (`/u/zentinel/var` in the example settings).
 * Each cycle's commands appear in SYSLOG.
 * `pcon -r` covers 10 minutes. With an interval near that, or after a long stop, messages can be missed.
 * The CPU figure is the system resource manager's view, not an RMF report.
-* A volume that `DCOLLECT` marks with an error is skipped. If it had an alert, it is reported as resolved.
+* A volume that `DCOLLECT` cannot measure gets a "could not be measured" alert after 3 checks; its use is then unknown.
 * A program can write a message that looks like a system message. Those with the `+` or `@` marker are labelled unverified. No marker is not proof.
-* There is no heartbeat. Silence can mean "all is well" or "not running".
+* There is no heartbeat card. With slash commands on, the bot's online mark shows that the task runs and reaches Discord. It does not show that the collectors work.

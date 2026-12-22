@@ -138,12 +138,26 @@ def parse(output):
         }
 
 
-def signature(message_id, text, job=""):
+# Abend EC6 with reason code xxxxFFss: a UNIX process ended by signal number ss.
+SIGNALLED = re.compile(r"ABEND=SEC6 U\d+ REASON=[0-9A-F]{4}FF([0-9A-F]{2})\b")
+CLOSED_PIPE = 13  # SIGPIPE: routine when a command's output is cut short, as by "| head"
+
+
+def signal_of(message_id, text):
+    """The signal that ended a UNIX process, if the message says so."""
+    found = SIGNALLED.search(text.split("\n")[0]) if message_id == "IEF450I" else None
+    return int(found[1], 16) if found else None
+
+
+def signature(message_id, text):
     """What makes two messages "the same thing again": no times."""
-    if message_id == "IEA995I":
-        # The first line never changes: the job and the abend code tell dumps apart.
+    if signal_of(message_id, text) == CLOSED_PIPE:
+        # Each process has its own job name and number: all of these are one thing.
+        text = "closed pipe"
+    elif message_id == "IEA995I":
+        # The first line never changes: the abend code tells dumps apart.
         lines = text.split("\n")
-        text = "\n".join([job, lines[0], *(line for line in lines if "COMPLETION CODE" in line)])
+        text = "\n".join([lines[0], *(line for line in lines if "COMPLETION CODE" in line)])
     elif message_id.startswith(("IRA", "$HASP")):
         text = re.sub(r"\d+", "#", text)  # percentages move while the shortage lasts
     text = re.sub(r"\b(TIME|DATE)=[\d.]+", "", text)
@@ -166,14 +180,19 @@ def collect(settings, run=zos.console_log):
             fields["origin"] = "written by a program, not verified"
             severity = "info"
         title = TITLES.get(item["id"], "Console message")
+        closed_pipe = signal_of(item["id"], item["text"]) == CLOSED_PIPE
+        if closed_pipe:
+            severity = "info"
         if settings.get("include_text"):
             summary, details = (None, {}) if item["from_program"] else summarize(item["id"], item["text"])
             title = summary or title
+            if closed_pipe:
+                title = f"{title} (closed pipe, usually harmless)"
             # The text is always kept, so alerts.log has it. The card shows it only
             # when there is no summary.
             fields.update(details, text=item["text"])
         # RACF often writes the same message twice in one second: report it once.
         same = "|".join((item["when"][:14], item["job"], item["text"]))
         key = f"message:{hashlib.sha256(same.encode('utf-8')).hexdigest()[:16]}"
-        events.append(Event(key, severity, title, fields, signature(item["id"], item["text"], item["job"])))
+        events.append(Event(key, severity, title, fields, signature(item["id"], item["text"])))
     return [], events

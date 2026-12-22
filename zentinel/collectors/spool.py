@@ -21,7 +21,8 @@ def evaluate(percent, settings):
     else:
         return []
     title = f"JES2 spool is {round(percent, 1)}% full"
-    return [Condition("spool", severity, title, {"alert_at": f"{limit}%"})]
+    fields = {"subject": "JES2 spool", "percent": percent, "alert_at": f"{limit}%"}
+    return [Condition("spool", severity, title, fields)]
 
 
 def collect(settings, run=zos.operator_command):

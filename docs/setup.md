@@ -1,6 +1,6 @@
 # Setup, operation and troubleshooting
 
-* Install: [before you start](#before-you-start), [user IDs](#1-user-ids-and-deploy), [dry run](#2-dry-run), [Discord bot](#3-discord-bot), [settings and token](#4-settings-and-token), [started task](#5-started-task)
+* Install: [before you start](#before-you-start), [user IDs](#1-user-ids-and-deploy), [dry run](#2-dry-run), [Discord bot](#3-discord-bot), [settings and token](#4-settings-and-token), [started task](#5-started-task), [slash commands](#slash-commands)
 * Use: [operate](#operate), [settings](#settings), [troubleshoot](#troubleshoot), [remove](#removing-it), [words used here](#words-used-here)
 
 ## Before you start
@@ -61,11 +61,11 @@ One pass never shows a CPU or central storage alert, because they need 3 checks 
 
 1. <https://discord.com/developers/applications>: **New Application**, then **Bot**. Turn **Public Bot** off. If it refuses to save, first set **Installation > Install Link** to **None**. Leave all privileged intents off.
 2. **Reset Token** and copy it. Do not paste it into a chat, an e-mail or a file on the workstation.
-3. Invite it: `https://discord.com/oauth2/authorize?client_id=<APPLICATION_ID>&scope=bot&permissions=3072` (View Channel and Send Messages).
+3. Invite it: `https://discord.com/oauth2/authorize?client_id=<APPLICATION_ID>&scope=bot%20applications.commands&permissions=3072` (View Channel, Send Messages and slash commands).
 4. Create a private channel and add the bot to it. For separate subjects, create one channel each, for example `#racf`, `#health` and `#performance`.
 5. Discord **Settings > Advanced > Developer Mode** on, then right-click the channel, **Copy Channel ID**.
 
-The bot shows as offline in Discord. That is expected: Zentinel only posts messages and keeps no connection open.
+The bot shows as offline in Discord unless [slash commands](#slash-commands) are on: without them, Zentinel only posts messages and keeps no connection open.
 
 ## 4. Settings and token
 
@@ -121,6 +121,16 @@ A dry run or test send as `ZENTDEV` needs the RACF permits of step 3 and 4 of `h
 
 On its first run it reports what is wrong now. After that it reports changes. No card can simply mean that nothing is wrong.
 
+## Slash commands
+
+Set `discord.commands` to `true` and restart the task. Zentinel then keeps one outbound connection to the Discord Gateway (`gateway.discord.gg`, port 443), shows as online, and registers `/system`, `/storage` and `/users` in the server of the default channel. The job log says `discord: online`.
+
+* **Who can use them.** At first only server administrators. To allow others, use **Server Settings > Integrations > your bot**. To limit them further on the z/OS side, list user IDs in `discord.command_users`.
+* **Where.** Only in the channels named in the settings. A command anywhere else is refused.
+* **What they run.** The fixed display commands of the monitoring, plus `D TS,L` and `who`. They take no input. One report runs at a time.
+* **Who can read the answer.** `/system` and `/storage`: everyone who can read that channel. `/users`: only the person who asked, because it holds user IDs. `messages.include_text` does not change this.
+* **One connection.** Only the running agent connects. `--once` and `--dry-run` do not. Do not run two long-running agents with the same bot token: both would answer.
+
 ## Operate
 
 | Task | How |
@@ -155,6 +165,8 @@ The file is JSON. The started task reads `/u/zentinel/zentinel.json`. Start from
 | `limits.max_per_hour` | message cards per hour for each subject and severity. 20 if left out |
 | `discord.channel_id` | the default channel. Required |
 | `discord.channels` | other channels per subject, see below |
+| `discord.commands` | `true` turns the slash commands on. Off if left out |
+| `discord.command_users` | Discord user IDs, in quotes, that may use the commands. Empty or left out: whoever Discord lets use them |
 | `discord.token_file` | path of the token file. Required. Never put the token itself in the settings |
 | `discord.ca_file` | CA certificates for HTTPS |
 | `collectors.<name>.enabled` | `false` turns a collector off. A collector that is not listed does not run |
@@ -234,6 +246,8 @@ Look at the `STDOUT` DD first.
 | `N more alerts were held back` | the hourly limit was reached | read `alerts.log` |
 | A console message has no card | it is not in `message_ids`, it was a counted repeat, or it is older than the 10 minutes that `pcon -r` returns | look in SYSLOG |
 | A card says `written by a program, not verified` | an ordinary program wrote the message | check in SYSLOG who wrote it before you act |
+| The bot is offline, or the commands are missing | `discord.commands` is not `true`; no outbound connection to `gateway.discord.gg`; the bot was invited without `applications.commands` | read the job log for `discord gateway` lines. Restart Discord to reload the command list |
+| `The application did not respond` | the task is not running or not connected | check the task and the job log |
 | The stop file does nothing | wrong path, or a cycle is still running | the file is `stop` in `state_dir`. Wait, or use `C ZENTINEL` |
 | `missing closing quote` | a shell script is tagged UTF-8 | copy the files with `scripts/deploy.py` |
 | `no matching mac found` on the workstation | another `ssh` is first on your `PATH` (terminal emulators often install one) | use the full path of the Windows OpenSSH, or for `deploy.py` put its folder first |

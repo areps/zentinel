@@ -66,5 +66,10 @@ def check(config):
         raise ConfigError(f"discord.channels may only name: {', '.join(TOPICS)}")
     if not all(isinstance(value, str) and value.isdigit() for value in channels.values()):
         raise ConfigError("every discord.channels value must be a numeric channel ID in quotes")
+    if not isinstance(config["discord"].get("commands", False), bool):
+        raise ConfigError("discord.commands must be true or false")
+    users = config["discord"].get("command_users", [])
+    if not isinstance(users, list) or not all(isinstance(value, str) and value.isdigit() for value in users):
+        raise ConfigError("discord.command_users must be a list of numeric user IDs in quotes")
     if "token" in config["discord"]:
         raise ConfigError("do not put the token in the configuration; use discord.token_file")

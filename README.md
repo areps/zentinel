@@ -2,7 +2,7 @@
 
 A small z/OS monitoring agent that posts alerts to Discord. It is a learning project on a development system, not a product.
 
-It runs as a started task in z/OS UNIX. It is written in Python 3.11 with the standard library only, and uses ZOAU and SDSF to read from the system. It changes nothing on z/OS, sends only outbound HTTPS, and opens no port.
+It runs as a started task in z/OS UNIX. It is written in Python 3.11 with the standard library only, and uses ZOAU and SDSF to read from the system. It changes nothing on z/OS, makes only outbound HTTPS and WebSocket connections to Discord, and opens no port.
 
 ## Architecture
 
@@ -10,7 +10,7 @@ It runs as a started task in z/OS UNIX. It is written in Python 3.11 with the st
 
 To edit the picture, open its draw.io source, [docs/architecture.drawio](docs/architecture.drawio). The design is explained in [docs/architecture.md](docs/architecture.md).
 
-Every cycle, Zentinel reads the system, compares the result with what it saw before, writes new alerts to a local log, and sends them to Discord.
+Every cycle, Zentinel reads the system, compares the result with what it saw before, writes new alerts to a local log, and sends them to Discord. It can also answer [slash commands](#reports-on-demand) with a report.
 
 ## What is monitored
 
@@ -43,7 +43,28 @@ Profile: DEMO.**
 DEVSYS · job TSU00000 · log 10:00:03 · date and time of the alert
 ```
 
+A card about high utilization (disk volume, spool, CPU, storage) shows a bar:
+
+```
+[orange]  Volume VOL001 is 90.0% full
+VOL001 · WARN
+█████████░ 90% of 26.0 GB · 2.6 GB free · alert at 85%
+DEVSYS · date and time of the alert
+```
+
 When a standing problem goes away, a green card says `Resolved:` and the title of the problem.
+
+## Reports on demand
+
+With `discord.commands` on, the bot shows as online and answers three commands. Each reads the system at that moment.
+
+| Command | Report |
+|---|---|
+| `/system` | CPU, central storage, auxiliary storage, JES2 spool and the watched tasks |
+| `/storage` | disk space by SMS storage group, and each non-SMS volume |
+| `/users` | TSO users and UNIX terminal sessions (without their network addresses). Only the person who asked sees it |
+
+The commands take no input. Only server administrators see them until the server owner allows others, and they work only in the alert channels. See [Slash commands](docs/setup.md#slash-commands).
 
 ## No spam
 
@@ -53,7 +74,7 @@ When a standing problem goes away, a green card says `Resolved:` and the title o
 | Cleared problem | One `Resolved` card, after the problem has stayed away for several checks | `clear_after`: 3 |
 | Short spike | CPU and central storage must stay high for 3 checks in a row | |
 | Many problems at first start | A collector with more than 3 standing problems on its first run sends one summary card | |
-| Repeated event | The same message again (same ID and text, apart from times) is only counted. One card gives the count later | `repeat_minutes`: 60 |
+| Repeated event | The same message again (same ID and text, apart from times) is only counted. One card gives the count later. Symptom dumps with the same code, and UNIX processes ended by the same signal, count as repeats | `repeat_minutes`: 60 |
 | Flood | Messages get a limited number of cards an hour for each subject and severity. A card says so as soon as the limit is reached, and another later says how many were held back. Standing problems are never held | `max_per_hour`: 20 |
 | Broken collector | One card after it has failed 3 times in a row, resolved after `clear_after` good checks | |
 
@@ -94,7 +115,8 @@ You need z/OS with IBM Open Enterprise SDK for Python 3.11, ZOAU, SDSF and SSH, 
 ## Security
 
 * The started task runs as `ZENTSTC`, a protected user ID that nobody can log on with.
-* The program issues only a fixed list of display commands and read-only programs. Nothing from the settings becomes part of a command.
+* The program issues only a fixed list of display commands and read-only programs. Nothing from the settings or from Discord becomes part of a command.
+* Slash commands are off unless `discord.commands` is on. The `/system` and `/storage` answers are visible to everyone in the channel.
 * The bot token is in a file that only its owner can read. It is never in the source, the JCL or the logs.
 * With the example settings, console message text goes to Discord. It holds user IDs and resource names. Set `messages.include_text` to `false` to stop this.
 * Cards also carry names from your system, such as job names, volume serials and storage group names.

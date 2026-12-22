@@ -21,13 +21,13 @@ def answers(text):
 
 class CommandGuard(unittest.TestCase):
     def test_display_commands_are_allowed(self):
-        for command in ("$D SPOOLDEF", "D ASM", "D A,ALL"):
+        for command in ("$D SPOOLDEF", "D ASM", "D A,ALL", "D TS,L"):
             self.assertTrue(zos.is_allowed(command), command)
 
     def test_everything_else_is_refused(self):
         # _run is replaced, so a broken guard fails the test instead of reaching a console.
         with mock.patch.object(zos, "_run") as run:
-            for command in ("C JES2", "$PJES2", "Z EOD", "D A,ALL;Z EOD", "D A,JES2", "D A,L", "D A,", "D A,ALL,X",
+            for command in ("C JES2", "$PJES2", "Z EOD", "D A,ALL;Z EOD", "D A,JES2", "D A,L", "D A,", "D TS", "D TS,A", "D A,ALL,X",
                             "F HZSPROC,DISPLAY,CHECKS,EXCEPTIONS", "$D SPOOLDEF\nZ EOD"):
                 self.assertFalse(zos.is_allowed(command), command)
                 with self.assertRaises(zos.CommandError):
@@ -214,9 +214,9 @@ class Messages(unittest.TestCase):
 
     def test_dumps_of_different_jobs_and_warning_mode(self):
         dump = "IEA995I SYMPTOM DUMP OUTPUT\nSYSTEM COMPLETION CODE=0C4 REASON CODE=11\n TIME=1.2.3"
-        self.assertNotEqual(messages.signature("IEA995I", dump, "JOB1"), messages.signature("IEA995I", dump, "JOB2"))
-        self.assertEqual(messages.signature("IEA995I", dump, "JOB1"),
-                         messages.signature("IEA995I", dump.replace("1.2.3", "4.5.6"), "JOB1"))
+        self.assertNotEqual(messages.signature("IEA995I", dump), messages.signature("IEA995I", dump.replace("0C4", "0C7")))
+        self.assertEqual(messages.signature("IEA995I", dump),
+                         messages.signature("IEA995I", dump.replace("1.2.3", "4.5.6")))
         title, _ = messages.summarize("ICH408I", "ICH408I USER(A) GROUP(G) NAME(N)\nX CL(DATASET)\n"
                                                  "WARNING: INSUFFICIENT AUTHORITY - TEMPORARY ACCESS ALLOWED")
         self.assertEqual(title, "RACF warning: A was allowed without authority")

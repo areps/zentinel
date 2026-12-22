@@ -60,13 +60,16 @@ TITLES = {
 }
 
 
+SUBJECTS = {"cpu": "CPU", "central": "Central storage", "aux": "Auxiliary storage"}
+
+
 def evaluate(values, settings):
     conditions = []
     for name, percent in values.items():
         limit = settings[f"{name}_percent"]
         if percent >= limit:
             title = TITLES[name].format(percent)
-            fields = {"alert_at": f"{limit}%"}
+            fields = {"subject": SUBJECTS[name], "percent": percent, "alert_at": f"{limit}%"}
             # CPU and real storage jump around: report them only when they stay high.
             conditions.append(Condition(f"resource:{name}", "medium", title, fields, 1 if name == "aux" else 3))
     return conditions
