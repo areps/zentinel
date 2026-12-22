@@ -1,0 +1,52 @@
+/* RACF definitions for Zentinel.                                     */
+/* Read every line before running it. Run them yourself, one at a     */
+/* time, from TSO. UID and GID numbers are examples: check they are   */
+/* free first, for example  SEARCH CLASS(USER) UID(9701)              */
+
+/* 1. Group and two user IDs: one to develop, one to run.             */
+ADDGROUP ZENTGRP SUPGROUP(SYS1) OWNER(SYS1) OMVS(GID(9700))
+
+ADDUSER ZENTDEV DFLTGRP(ZENTGRP) OWNER(SYS1) NAME('ZENTINEL DEV') +
+  PASSWORD(<temporary-password>) +
+  OMVS(UID(9701) HOME('/u/zentinel') PROGRAM('/bin/sh'))
+
+/* A protected ID: nobody can log on with it.                         */
+ADDUSER ZENTSTC DFLTGRP(ZENTGRP) OWNER(SYS1) NAME('ZENTINEL STC') +
+  NOPASSWORD +
+  OMVS(UID(9702) HOME('/u/zentinel') PROGRAM('/bin/sh'))
+
+/* 2. Which user the started task runs as.                            */
+RDEFINE STARTED ZENTINEL.* OWNER(SYS1) +
+  STDATA(USER(ZENTSTC) GROUP(ZENTGRP) TRUSTED(NO) PRIVILEGED(NO))
+SETROPTS RACLIST(STARTED) REFRESH
+
+/* 3. Permission to use the ZOAU console (needed by opercmd).         */
+/* WARNING: this console has MASTER authority. Zentinel only issues   */
+/* four fixed display commands, but RACF will not stop other commands */
+/* from these two IDs unless OPERCMDS profiles protect them.          */
+RLIST OPERCMDS MVS.MCSOPER.ZOAU
+/* Only if it does not exist:                                         */
+RDEFINE OPERCMDS MVS.MCSOPER.ZOAU UACC(NONE)
+/* If you had to define it, other users of opercmd lose access.       */
+/* Permit them too, at least your own ID:                             */
+PERMIT MVS.MCSOPER.ZOAU CLASS(OPERCMDS) ID(<your-userid>) ACCESS(READ)
+PERMIT MVS.MCSOPER.ZOAU CLASS(OPERCMDS) ID(ZENTGRP) ACCESS(READ)
+SETROPTS RACLIST(OPERCMDS) REFRESH
+
+/* 4. Anything else (command profiles, the console log) depends on    */
+/* what your system protects. Do not guess: run the dry run as        */
+/* ZENTDEV, read the ICH408I messages, and permit exactly that.       */
+
+/* 5. File ownership, from a USS shell with superuser authority:      */
+/*   chown -R ZENTDEV:ZENTGRP /u/zentinel                            */
+/*   mkdir -p /u/zentinel/var /u/zentinel/secrets                    */
+/*   chown -R ZENTSTC:ZENTGRP /u/zentinel/var /u/zentinel/secrets    */
+/*   chmod 770 /u/zentinel/var      (the group can create the stop   */
+/*   chmod 700 /u/zentinel/secrets   file; only ZENTSTC reads token) */
+
+/* To undo:                                                           */
+/*   RDELETE STARTED ZENTINEL.*     SETROPTS RACLIST(STARTED) REFRESH */
+/*   DELUSER (ZENTDEV ZENTSTC)      DELGROUP ZENTGRP                 */
+/*   PERMIT MVS.MCSOPER.ZOAU CLASS(OPERCMDS) ID(ZENTGRP) DELETE      */
+/*   RDELETE OPERCMDS MVS.MCSOPER.ZOAU   (only if you defined it)    */
+/*   SETROPTS RACLIST(OPERCMDS) REFRESH                              */

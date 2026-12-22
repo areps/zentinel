@@ -1,0 +1,12 @@
+SYS1       2026356  10:00:00.00             ISF031I CONSOLE USER0000 ACTIVATED
+SYS1       2026356  10:00:00.00            -D A,ALL
+SYS1       2026356  10:00:00.00             CNZ4106I 10.00.00 DISPLAY ACTIVITY 042
+                                           JOBS     M/S    TS USERS    SYSAS    INITS   ACTIVE/MAX VTAM     OAS
+                                           00028    00059    00001      00036    00036    00001/03500       00067
+                                            *MASTER* *MASTER*          NSW  *   A=0001   PER=NO   SMC=000
+                                                                                PGN=N/A  DMN=N/A  AFF=NONE
+                                                                                WUID=STC00002 USERID=+MASTER+
+                                            HZSPROC  HZSPROC  HZSSTEP  NSW  *O  A=0011   PER=NO   SMC=000
+                                                                                PGN=N/A  DMN=N/A  AFF=NONE
+                                            JES2     JES2     IEFPROC  NSW  S   A=0026   PER=NO   SMC=000
+                                            IRLM     IRLM              NSW  S   A=0040   PER=NO   SMC=000

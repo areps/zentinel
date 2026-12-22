@@ -1,0 +1,2 @@
+# z/OS shells and JCL break on CRLF, so every text file stays LF
+* text=auto eol=lf

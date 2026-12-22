@@ -1,0 +1,40 @@
+SMF real-time interface: turning it on and off
+===============================================
+
+Do not turn this on yet. The program that reads the buffer is not written.
+
+What it costs
+  * A buffer in storage. Plan for the whole RESSIZMAX (128 MB here).
+  * Record types named on INMEM are NOT written to the default log stream.
+    Without the LSNAME line below you lose those records from disk.
+
+Before the first time (once)
+  0. D SMF must show that SMF records to log streams (RECORDING(LOGSTREAM)).
+     In data set mode (SYS1.MANx) INMEM cannot be used; stop here.
+  1. RDEFINE FACILITY IFA.IFASMF.ZENTINEL UACC(NONE)
+     PERMIT IFA.IFASMF.ZENTINEL CLASS(FACILITY) ID(ZENTSTC) ACCESS(READ)
+     SETROPTS RACLIST(FACILITY) REFRESH
+     If this profile is missing, SMF rejects the whole new member.
+  2. Copy your active SMFPRMxx member to a new member, SMFPRMZT, in your
+     site parmlib. Change nothing else, then add:
+
+       INMEM(IFASMF.ZENTINEL,RESSIZMAX(128M),TYPE(80,81,83))
+       LSNAME(<your-default-log-stream>,TYPE(80,81,83))
+
+On
+  SET SMF=ZT
+  Check at once:
+    * no IFA842I (duplicate log stream name rejected)
+    * D SMF,O  shows both the INMEM and the LSNAME statements
+    * D SMF,M  shows the in-memory resource
+  IBM's books do not say whether LSNAME may name the same log stream as
+  DEFAULTLSNAME. If IFA842I appears, go back immediately (SET SMF=00) and use
+  a separate, newly defined log stream on the LSNAME line.
+
+Off
+  SET SMF=00        (use your original suffix)
+  The resource goes away once readers have disconnected. An IPL also returns
+  to whatever IEASYSxx names, unless you change that.
+
+Source: z/OS 3.1 SMF (ieag200) and Initialization and Tuning Reference
+(ieae200). Read, not tried on this system.

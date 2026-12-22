@@ -1,0 +1,9 @@
+SYS1       2026356  10:00:00.00             ISF031I CONSOLE USER0000 ACTIVATED
+SYS1       2026356  10:00:00.00            -D ASM
+SYS1       2026356  10:00:00.00             IEE200I 10.00.00 DISPLAY ASM 038
+                                           TYPE     FULL STAT   DEV  DATASET NAME
+                                           PLPA      80%   OK  0001  SYS1.PAGE.PLPA
+                                           COMMON     1%   OK  0001  SYS1.PAGE.COMMON
+                                           LOCAL      7%   OK  0002  SYS1.PAGE.LOCAL1
+                                           LOCAL      0%   OK  0001  SYS1.PAGE.LOCAL
+                                           PAGEDEL COMMAND IS NOT ACTIVE

@@ -1,0 +1,8 @@
+SYS1       2026356  10:00:00.00             ISF031I CONSOLE USER0000 ACTIVATED
+SYS1       2026356  10:00:00.00            -F HZSPROC,DISPLAY,CHECKS,EXCEPTIONS
+SYS1       2026356  10:00:00.00             HZS0200I 10.00.00 CHECK SUMMARY     050
+                                           CHECK OWNER      CHECK NAME                      STATE STATUS
+                                           IBMCICS          CICS_USS_CONFIGURATION           AE   EXCEPTION-LOW
+                                           IBMRACF          RACF_AUDIT_CONTROLS              AE   EXCEPTION-MED
+                                           IBMJES2          JES2_CKPT_CONFIG_N1              AEG  EXCEPTION-HIGH
+                                             A - ACTIVE          I - INACTIVE

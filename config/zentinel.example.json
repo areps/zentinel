@@ -1,0 +1,31 @@
+{
+  "system_alias": "DEVLPAR",
+  "interval_seconds": 120,
+  "state_dir": "/u/zentinel/var",
+  "discord": {
+    "channel_id": "000000000000000000",
+    "token_file": "/u/zentinel/secrets/discord.token",
+    "ca_file": "/etc/cacert.pem"
+  },
+  "collectors": {
+    "spool": { "enabled": true, "warn_percent": 80, "high_percent": 90 },
+    "tasks": {
+      "enabled": true,
+      "watch": ["JES2", "RACF", "TCPIP", "NET", "TSO", "SDSF", "HZSPROC", "RRS", "VLF", "LLA", "RMF"]
+    },
+    "health": { "enabled": true, "severities": ["medium", "high"] },
+    "messages": {
+      "enabled": true,
+      "message_ids": {
+        "ICH408I": "high",
+        "IEA995I": "high",
+        "IEF450I": "medium",
+        "IRA200E": "high",
+        "IRA201E": "high",
+        "$HASP050": "high",
+        "IEC030I": "medium"
+      }
+    },
+    "resources": { "enabled": true, "cpu_percent": 90, "central_percent": 90, "aux_percent": 50 }
+  }
+}

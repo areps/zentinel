@@ -1,0 +1,7 @@
+SYS1       2026356  10:00:00.00             ISF031I CONSOLE USER0000 ACTIVATED
+SYS1       2026356  10:00:00.00            -$D SPOOLDEF
+SYS1       2026356  10:00:00.00             $HASP844 SPOOLDEF
+                                           $HASP844 SPOOLDEF  BUFSIZE=3992,TGSIZE=36,
+                                           $HASP844           TGSPACE=(MAX=504928,DEFINED=16678,
+                                           $HASP844           ACTIVE=16678,PERCENT=5.3243,FREE=15790,
+                                           $HASP844           WARN=90),TRKCELL=3,VOLUME=SPOOL,

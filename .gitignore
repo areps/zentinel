@@ -1,0 +1,28 @@
+# Secrets and local connection settings never belong in this repository
+.env
+.env.*
+*.token
+*secret*
+zowe.config*.json
+zowe.schema.json
+*.pem
+*.key
+*.kdb
+*.p12
+
+# Local queue, databases and SMF extracts
+*.db
+*.sqlite*
+*.smf
+
+# Describes the system's security posture; remove this line only by decision
+docs/discovery-evidence.md
+
+# Runtime output
+*.log
+__pycache__/
+*.pyc
+
+# Local configuration and system assessment documents stay out of Git
+config/zentinel.json
+docs/feasibility-report.md
