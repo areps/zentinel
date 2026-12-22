@@ -2,7 +2,7 @@
 
 import json
 
-from .alerts import SEVERITIES
+from .alerts import SEVERITIES, TOPICS
 from .collectors import ALL
 from .collectors.tasks import JOB_NAME
 
@@ -46,5 +46,10 @@ def check(config):
     for name in ("channel_id", "token_file"):
         if name not in config["discord"]:
             raise ConfigError(f"missing setting: discord.{name}")
+    channels = config["discord"].get("channels", {})
+    if not isinstance(channels, dict) or any(topic not in TOPICS for topic in channels):
+        raise ConfigError(f"discord.channels may only name: {', '.join(TOPICS)}")
+    if not all(isinstance(value, str) and value.isdigit() for value in channels.values()):
+        raise ConfigError("every discord.channels value must be a numeric channel ID in quotes")
     if "token" in config["discord"]:
         raise ConfigError("do not put the token in the configuration; use discord.token_file")

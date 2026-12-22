@@ -34,14 +34,30 @@ def collect_once(settings, pipeline, collectors=ALL):
 
 
 def deliver(settings, pipeline, sender):
-    for text, count in discord.batches(pipeline.pending(), settings["system_alias"]):
-        if not sender.send(text):
-            log.warning("delivery failed; %d alerts stay queued", len(pipeline.pending()))
-            return
-        pipeline.delivered(count)
+    channels = settings.get("discord", {}).get("channels", {})
+    queues = {}
+    for alert in pipeline.pending():
+        queues.setdefault(channels.get(alert.topic), []).append(alert)  # None: the default channel
+    refused = None
+    for channel, alerts in queues.items():
+        for text, count in discord.batches(alerts, settings["system_alias"]):
+            try:
+                sent = sender.send(text, channel)
+            except discord.FatalSendError as error:
+                # One wrong channel must not silence the others. Stop after them.
+                log.error("discord channel %s (%s): %s", channel or "default", alerts[0].topic, error)
+                refused = error
+                break
+            if not sent:
+                log.warning("delivery failed; %d alerts stay queued", len(pipeline.pending()))
+                break  # the other channels may still work
+            pipeline.delivered(alerts[:count])
+            del alerts[:count]
     if pipeline.state["dropped"]:
         log.warning("%d alerts were dropped from the full queue; see alerts.log", pipeline.state["dropped"])
         pipeline.state["dropped"] = 0
+    if refused:
+        raise refused
 
 
 def record(path, alerts):
@@ -96,7 +112,7 @@ def main(argv=None):
         new = collect_once(settings, pipeline)
         if args.dry_run:
             for alert in new:
-                print(discord.format_alert(alert, settings["system_alias"]))
+                print(f"{alert.topic:<11} {discord.format_alert(alert, settings['system_alias'])}")
             log.info("dry run: %d alerts, nothing sent", len(new))
         else:
             record(os.path.join(state_dir, "alerts.log"), new)

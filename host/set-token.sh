@@ -7,9 +7,10 @@ FILE=${1:-/u/zentinel/secrets/discord.token}
 umask 077
 mkdir -p "$(dirname "$FILE")" || exit 8
 
-printf 'Bot token (input is hidden): '
-stty -echo 2>/dev/null
+# Echo goes off before the prompt, so that a quick paste is not shown.
 trap 'stty echo 2>/dev/null' EXIT INT TERM
+stty -echo 2>/dev/null
+printf 'Bot token (input is hidden): '
 read -r token
 stty echo 2>/dev/null
 printf '\n'

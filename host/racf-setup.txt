@@ -20,24 +20,44 @@ RDEFINE STARTED ZENTINEL.* OWNER(SYS1) +
   STDATA(USER(ZENTSTC) GROUP(ZENTGRP) TRUSTED(NO) PRIVILEGED(NO))
 SETROPTS RACLIST(STARTED) REFRESH
 
-/* 3. Permission to use the ZOAU console (needed by opercmd).         */
-/* WARNING: this console has MASTER authority. Zentinel only issues   */
-/* four fixed display commands, but RACF will not stop other commands */
-/* from these two IDs unless OPERCMDS profiles protect them.          */
-RLIST OPERCMDS MVS.MCSOPER.ZOAU
-/* Only if it does not exist:                                         */
-RDEFINE OPERCMDS MVS.MCSOPER.ZOAU UACC(NONE)
-/* If you had to define it, other users of opercmd lose access.       */
-/* Permit them too, at least your own ID:                             */
-PERMIT MVS.MCSOPER.ZOAU CLASS(OPERCMDS) ID(<your-userid>) ACCESS(READ)
+/* 3. The two consoles behind opercmd. ZOAU checks MVS.MCSOPER.ZOAU, */
+/* and SDSF then activates a console named after the user ID (first   */
+/* four characters and four digits, ZENT0000 here).                  */
+/* A new discrete profile replaces the generic one for that name, so */
+/* copy its access list with FROM, or other users of opercmd lose    */
+/* access. If your system has no MVS.MCSOPER.* profile, leave FROM   */
+/* out and permit your own ID as well.                               */
+/* RLIST the model profile first: if its UACC is not NONE, give that */
+/* value in UACC() instead. If a profile you are about to define     */
+/* already exists, skip its RDEFINE and do not delete it later.      */
+RDEFINE OPERCMDS MVS.MCSOPER.ZOAU FROM(MVS.MCSOPER.*) UACC(NONE)
 PERMIT MVS.MCSOPER.ZOAU CLASS(OPERCMDS) ID(ZENTGRP) ACCESS(READ)
-SETROPTS RACLIST(OPERCMDS) REFRESH
+RDEFINE OPERCMDS MVS.MCSOPER.ZENT* OWNER(SYS1) UACC(NONE)
+PERMIT MVS.MCSOPER.ZENT* CLASS(OPERCMDS) ID(ZENTGRP) ACCESS(READ)
 
-/* 4. Anything else (command profiles, the console log) depends on    */
-/* what your system protects. Do not guess: run the dry run as        */
-/* ZENTDEV, read the ICH408I messages, and permit exactly that.       */
+/* 4. SDSF, which opercmd uses, and display commands only. These are */
+/* the profile names on the system this was written on; use RLIST to */
+/* find yours. READ on a command profile allows display commands.    */
+/* WARNING: they allow ALL MVS and JES2 displays, not only the three */
+/* that Zentinel issues.                                             */
+PERMIT ISF.CONNECT.* CLASS(SDSF) ID(ZENTGRP) ACCESS(READ)
+PERMIT ISFOPER.SYSTEM CLASS(SDSF) ID(ZENTGRP) ACCESS(READ)
+PERMIT MVS.DISPLAY.** CLASS(OPERCMDS) ID(ZENTGRP) ACCESS(READ)
+PERMIT JES2.* CLASS(OPERCMDS) ID(ZENTGRP) ACCESS(READ)
+SETROPTS RACLIST(OPERCMDS SDSF) REFRESH
 
-/* 5. File ownership, from a USS shell with superuser authority:      */
+/* 5. Health Checker results, read from the SDSF CK panel. FROM keeps */
+/* the access that others already have through ISF*. No permit on a   */
+/* MODIFY command is needed. CK also asks XFACILIT HZS.sysname.*; if  */
+/* your system protects those, permit READ on them too.               */
+RDEFINE SDSF ISFCMD.ODSP.HCHECKER.* FROM(ISF*) UACC(NONE)
+PERMIT ISFCMD.ODSP.HCHECKER.* CLASS(SDSF) ID(ZENTGRP) ACCESS(READ)
+SETROPTS RACLIST(SDSF) REFRESH
+
+/* Anything else: run the dry run as ZENTDEV, read the ICH408I        */
+/* messages, and permit exactly that.                                 */
+
+/* 6. File ownership, from a USS shell with superuser authority:      */
 /*   chown -R ZENTDEV:ZENTGRP /u/zentinel                            */
 /*   mkdir -p /u/zentinel/var /u/zentinel/secrets                    */
 /*   chown -R ZENTSTC:ZENTGRP /u/zentinel/var /u/zentinel/secrets    */
@@ -47,6 +67,12 @@ SETROPTS RACLIST(OPERCMDS) REFRESH
 /* To undo:                                                           */
 /*   RDELETE STARTED ZENTINEL.*     SETROPTS RACLIST(STARTED) REFRESH */
 /*   DELUSER (ZENTDEV ZENTSTC)      DELGROUP ZENTGRP                 */
-/*   PERMIT MVS.MCSOPER.ZOAU CLASS(OPERCMDS) ID(ZENTGRP) DELETE      */
-/*   RDELETE OPERCMDS MVS.MCSOPER.ZOAU   (only if you defined it)    */
-/*   SETROPTS RACLIST(OPERCMDS) REFRESH                              */
+/*   RDELETE OPERCMDS MVS.MCSOPER.ZENT*                              */
+/*   Only if you defined them here (otherwise PERMIT ... DELETE):    */
+/*     RDELETE OPERCMDS MVS.MCSOPER.ZOAU                             */
+/*     RDELETE SDSF ISFCMD.ODSP.HCHECKER.*                           */
+/*   PERMIT ISF.CONNECT.* CLASS(SDSF) ID(ZENTGRP) DELETE             */
+/*   PERMIT ISFOPER.SYSTEM CLASS(SDSF) ID(ZENTGRP) DELETE            */
+/*   PERMIT MVS.DISPLAY.** CLASS(OPERCMDS) ID(ZENTGRP) DELETE        */
+/*   PERMIT JES2.* CLASS(OPERCMDS) ID(ZENTGRP) DELETE                */
+/*   SETROPTS RACLIST(OPERCMDS SDSF) REFRESH                         */

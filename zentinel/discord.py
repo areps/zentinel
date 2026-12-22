@@ -1,4 +1,4 @@
-"""Send alerts to one Discord channel as a bot, over verified HTTPS only."""
+"""Send alerts to Discord channels as a bot, over verified HTTPS only."""
 
 import http.client
 import json
@@ -58,18 +58,23 @@ def payload(text):
     return {"content": text, "allowed_mentions": {"parse": []}}
 
 
+def message_path(channel_id):
+    if not str(channel_id).isdigit():
+        raise FatalSendError("channel_id must be the numeric Discord channel ID")
+    return f"/api/v10/channels/{channel_id}/messages"
+
+
 class Sender:
     def __init__(self, channel_id, token_file, ca_file=None, connect=None, sleep=time.sleep):
-        if not str(channel_id).isdigit():
-            raise FatalSendError("channel_id must be the numeric Discord channel ID")
-        self.path = f"/api/v10/channels/{channel_id}/messages"
+        self.default_channel = channel_id
+        message_path(channel_id)  # fail at start, not at the first alert
         self.token_file = token_file
         self.context = ssl.create_default_context(cafile=ca_file)
         self.context.minimum_version = ssl.TLSVersion.TLSv1_2
         self.sleep = sleep
         self.connect = connect or (lambda: http.client.HTTPSConnection(HOST, context=self.context, timeout=30))
 
-    def send(self, text):
+    def send(self, text, channel_id=None):
         """True if delivered, False to retry later. http.client follows no redirects."""
         headers = {
             "Authorization": f"Bot {read_token(self.token_file)}",
@@ -77,10 +82,11 @@ class Sender:
             "User-Agent": f"DiscordBot (https://github.com/zentinel, {__version__})",
         }
         body = json.dumps(payload(text)).encode("utf-8")
+        path = message_path(channel_id or self.default_channel)
         for _ in range(3):
             connection = self.connect()
             try:
-                connection.request("POST", self.path, body=body, headers=headers)
+                connection.request("POST", path, body=body, headers=headers)
                 response = connection.getresponse()
                 status, answer = response.status, response.read()
             except (OSError, http.client.HTTPException):

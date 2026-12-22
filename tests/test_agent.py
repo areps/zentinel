@@ -125,7 +125,7 @@ class Sending(Temporary):
         replies = iter([True, False])
 
         class Flaky:
-            def send(self, _):
+            def send(self, *_):
                 return next(replies)
 
         pipeline = Pipeline(self.state)
@@ -134,6 +134,47 @@ class Sending(Temporary):
         with self.assertLogs("zentinel", "WARNING"):
             agent.deliver({"system_alias": "DEVLPAR"}, pipeline, Flaky())
         self.assertEqual(len(pipeline.pending()), 40 - first)
+
+    def test_each_subject_goes_to_its_channel(self):
+        sent = []
+
+        class Recorder:
+            def send(self, text, channel):
+                sent.append((channel, text))
+                return channel != "2"  # this one channel is failing
+
+        pipeline = Pipeline(self.state)
+        pipeline.process("messages", [], [
+            Event("a", "high", "Console message", {"message_id": "ICH408I"}),
+            Event("b", "high", "Console message", {"message_id": "IRA200E"}),
+            Event("c", "medium", "Console message", {"message_id": "IEF450I"}),
+        ])
+        pipeline.process("spool", [Condition("spool", "high", "Spool", {})], [])
+        self.assertEqual([a.topic for a in pipeline.pending()], ["security", "performance", "health", "performance"])
+        settings = {"system_alias": "DEVLPAR", "discord": {"channels": {"security": "1", "performance": "2"}}}
+        with self.assertLogs("zentinel", "WARNING"):
+            agent.deliver(settings, pipeline, Recorder())
+        self.assertEqual([channel for channel, _ in sent], ["1", "2", None])
+        self.assertEqual([a.topic for a in pipeline.pending()], ["performance", "performance"])
+
+    def test_a_refused_channel_does_not_silence_the_others(self):
+        class OneRefused:
+            def send(self, text, channel):
+                if channel == "1":
+                    raise discord.FatalSendError("Discord refused the request with HTTP 403")
+                return True
+
+        pipeline = Pipeline(self.state)
+        pipeline.process("messages", [], [Event("a", "high", "Console message", {"message_id": "ICH408I"})])
+        pipeline.process("spool", [Condition("spool", "high", "Spool", {})], [])
+        settings = {"system_alias": "DEVLPAR", "discord": {"channels": {"security": "1", "performance": "2"}}}
+        with self.assertLogs("zentinel", "ERROR"), self.assertRaises(discord.FatalSendError):
+            agent.deliver(settings, pipeline, OneRefused())
+        self.assertEqual([a.topic for a in pipeline.pending()], ["security"])
+
+    def test_alert_queued_before_topics_existed_still_loads(self):
+        old = {"status": "event", "severity": "low", "title": "T", "fields": {}, "time": "x"}
+        self.assertEqual(Alert.from_dict(old).topic, "health")
 
     def test_bad_token_file_is_refused_without_echoing_it(self):
         path = os.path.join(self.folder, "bad")
@@ -168,6 +209,10 @@ class Configuration(unittest.TestCase):
                            {"messages": {"message_ids": ["ICH408I"]}}):
             with self.assertRaises(config.ConfigError):
                 config.check(dict(settings, collectors=collectors))
+        for channels in ({"racf": "1"}, {"security": 1}, {"security": "#racf"}, ["1"]):
+            bad = dict(settings, discord=dict(settings["discord"], channels=channels))
+            with self.assertRaises(config.ConfigError):
+                config.check(bad)
         settings["collectors"]["tasks"]["watch"] = ["JES2,L"]
         with self.assertRaises(config.ConfigError):
             config.check(settings)

@@ -13,7 +13,7 @@
       "enabled": true,
       "watch": ["JES2", "RACF", "TCPIP", "NET", "TSO", "SDSF", "HZSPROC", "RRS", "VLF", "LLA", "RMF"]
     },
-    "health": { "enabled": true, "severities": ["medium", "high"] },
+    "health": { "enabled": false, "severities": ["medium", "high"] },
     "messages": {
       "enabled": true,
       "message_ids": {

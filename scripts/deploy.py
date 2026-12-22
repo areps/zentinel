@@ -1,49 +1,65 @@
-"""Copy the program to z/OS UNIX and tag the files. Uses your Zowe CLI profiles.
+"""Copy the program to the approved development directory on z/OS.
 
-    python scripts/deploy.py /u/zentinel/app
+    python scripts/deploy.py ZENTDEV@host /u/zentinel/app [ssh options]
+
+Deploy as the user who owns the directory. Anything after the directory is
+passed to both ssh and sftp, so use only options that mean the same in both,
+for example: -i ~/.ssh/zentinel_dev or -o Port=2222. Key logon is required.
 
 Two kinds of file, because z/OS is an EBCDIC system:
-  * Python and JSON are uploaded as they are (binary) and tagged UTF-8.
-  * host/ (shell scripts, JCL, notes) is converted to EBCDIC (IBM-1047) and
-    tagged so. The shell and JCL tools then work with any AUTOCVT setting. A
-    shell script tagged UTF-8 fails with "missing closing quote" errors.
+  * Python and test data go up over sftp as they are and are tagged UTF-8.
+  * config/ is plain ASCII and is tagged ISO8859-1, so that vi can edit a copy.
+    vi shows a UTF-8 tagged file as garbage unless _BPXK_AUTOCVT=ALL is set.
+  * host/ (shell scripts, REXX, JCL, notes) is converted to EBCDIC (IBM-1047)
+    and tagged so. The shell and JCL tools then work with any AUTOCVT setting.
+    A shell script tagged UTF-8 fails with "missing closing quote" errors.
 Nothing outside the target directory is touched.
 """
 
 import os
+import re
 import shutil
 import subprocess
 import sys
 import tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-BINARY_PARTS = ("zentinel", "tests", "config")
 APPROVED = "/u/zentinel"
-
-
-def zowe(*arguments):
-    # Call the CLI's JavaScript directly so Windows cmd.exe cannot re-parse quotes.
-    main = os.path.join(os.environ.get("APPDATA", ""), "npm", "node_modules", "@zowe", "cli", "lib", "main.js")
-    command = ["node", main] if os.path.exists(main) else ["zowe"]
-    done = subprocess.run(command + list(arguments), capture_output=True, text=True, encoding="utf-8", errors="replace")
-    sys.stdout.write(done.stdout)
-    if done.returncode:
-        sys.exit(f"zowe failed with return code {done.returncode}\n{done.stderr}")
+BINARY_PARTS = ("zentinel", "tests", "config")
+UPLOAD = ".upload"  # host/ lands here first, then is converted
 
 
 def main():
-    target = sys.argv[1].rstrip("/") if len(sys.argv) > 1 else f"{APPROVED}/app"
-    if not (target == APPROVED or target.startswith(APPROVED + "/")) or ".." in target or not target.replace("/", "").replace("_", "").isalnum():
+    if len(sys.argv) < 3:
+        sys.exit(__doc__)
+    login, target, options = sys.argv[1], sys.argv[2].rstrip("/"), sys.argv[3:]
+    # Never the home directory itself: the chmod below would open up its secrets.
+    if not re.fullmatch(APPROVED + r"(/\w+)+", target):
         sys.exit(f"refusing to deploy outside {APPROVED}: {target}")
+    ssh = ["ssh", *options, login]
+
     with tempfile.TemporaryDirectory() as staging:
+        ignore = shutil.ignore_patterns("__pycache__", "*.pyc", "zentinel.json", "*.token")
         for part in BINARY_PARTS:
-            ignore = shutil.ignore_patterns("__pycache__", "*.pyc", "zentinel.json", "*.token")
             shutil.copytree(os.path.join(ROOT, part), os.path.join(staging, part), ignore=ignore)
-        zowe("zos-files", "upload", "dir-to-uss", staging, target, "--binary", "--recursive")
-    zowe("zos-files", "upload", "dir-to-uss", os.path.join(ROOT, "host"), f"{target}/host")
-    tags = " && ".join(f"chtag -R -t -c UTF-8 {target}/{part}" for part in BINARY_PARTS)
-    finish = f"{tags} && chtag -R -t -c IBM-1047 {target}/host && chmod -R g+rX,go-w {target} && chmod a+x {target}/host/*.sh"
-    zowe("zos-uss", "issue", "ssh", f"{finish} && echo deployed", "--exec")
+        shutil.copytree(os.path.join(ROOT, "host"), os.path.join(staging, UPLOAD), ignore=ignore)
+
+        parts = " ".join((*BINARY_PARTS, UPLOAD))
+        subprocess.run([*ssh, f"mkdir -p {target}/host && cd {target} && rm -rf {UPLOAD} && mkdir -p {parts}"], check=True)
+        batch = "".join(f"put -r {part} {target}/\n" for part in (*BINARY_PARTS, UPLOAD))
+        subprocess.run(["sftp", "-q", "-b", "-", *options, login], input=batch.encode(), cwd=staging, check=True)
+
+    steps = [f"cd {target}"]
+    steps += [f"chtag -R -t -c {'ISO8859-1' if part == 'config' else 'UTF-8'} {part}" for part in BINARY_PARTS]
+    steps += [
+        f'for f in {UPLOAD}/*; do iconv -f ISO8859-1 -t IBM-1047 "$f" > "host/${{f##*/}}" || exit 8; done',
+        f"rm -r {UPLOAD}",
+        "chtag -R -t -c IBM-1047 host",
+        "chmod -R g+rX,go-w .",
+        "chmod a+x host/*.sh host/*.rexx",
+        "echo deployed",
+    ]
+    subprocess.run([*ssh, " && ".join(steps)], check=True)
 
 
 if __name__ == "__main__":

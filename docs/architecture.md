@@ -16,7 +16,7 @@ every interval:
 
 | File | Job |
 |---|---|
-| `zos.py` | the only place that runs commands; holds the allowed list |
+| `zos.py` | the only place that runs commands; holds the allowed list and the one REXX exec |
 | `collectors/*.py` | read one source, parse it, apply thresholds |
 | `pipeline.py` | de-duplicate, detect cleared problems, queue |
 | `discord.py` | format, batch, send, handle rate limits |
@@ -32,8 +32,9 @@ A collector is one function: `collect(settings)` returns `(conditions, events)` 
 | Standard library only | nothing to install on z/OS |
 | `opercmd` and `pcon` from ZOAU | simplest supported way to run commands and read SYSLOG from USS |
 | Commands run with an argument list, not a shell | a shell would expand `$D` |
+| Health results from the SDSF `CK` panel | READ is enough; `F HZSPROC,DISPLAY` needs `UPDATE`, which also allows changing checks |
 | `D A,ALL`, not `D A,L` | `D A,L` omits system address spaces such as `HZSPROC` |
-| Python files UTF-8, shell scripts EBCDIC | a UTF-8 shell script fails under the z/OS shell |
+| Python files UTF-8, settings ISO8859-1, shell scripts EBCDIC | a UTF-8 shell script fails under the z/OS shell |
 | UTC timestamps | a started task may have no time zone set |
 | CPU and storage from control blocks | no command returns CPU percent; each block is checked before use |
 

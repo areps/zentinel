@@ -18,14 +18,14 @@ def answers(text):
 
 class CommandGuard(unittest.TestCase):
     def test_display_commands_are_allowed(self):
-        for command in ("$D SPOOLDEF", "D ASM", "D A,ALL", "F HZSPROC,DISPLAY,CHECKS,EXCEPTIONS"):
+        for command in ("$D SPOOLDEF", "D ASM", "D A,ALL"):
             self.assertTrue(zos.is_allowed(command), command)
 
     def test_everything_else_is_refused(self):
         # _run is replaced, so a broken guard fails the test instead of reaching a console.
         with mock.patch.object(zos, "_run") as run:
             for command in ("C JES2", "$PJES2", "Z EOD", "D A,ALL;Z EOD", "D A,JES2", "D A,L", "D A,", "D A,ALL,X",
-                            "F HZSPROC,DISPLAY,CHECKS,EXCEPTIONS,X", "$D SPOOLDEF\nZ EOD"):
+                            "F HZSPROC,DISPLAY,CHECKS,EXCEPTIONS", "$D SPOOLDEF\nZ EOD"):
                 self.assertFalse(zos.is_allowed(command), command)
                 with self.assertRaises(zos.CommandError):
                     zos.operator_command(command)
@@ -62,17 +62,29 @@ class Tasks(unittest.TestCase):
 
 
 class Health(unittest.TestCase):
-    def test_only_wanted_severities(self):
+    def test_exceptions_of_the_wanted_severities(self):
         settings = {"severities": ["medium", "high"]}
-        conditions, _ = health.collect(settings, answers(fixture("hzs.txt")))
+        conditions, _ = health.collect(settings, lambda: fixture("ck.txt"))
         self.assertEqual(
-            [(c.fields["check"], c.severity) for c in conditions],
-            [("RACF_AUDIT_CONTROLS", "medium"), ("JES2_CKPT_CONFIG_N1", "high")],
+            [(c.key, c.severity) for c in conditions],
+            [("health:IBMRACF:RACF_SENSITIVE_RESOURCES", "high"), ("health:IBMCS:CSTCP_EXAMPLE_CHECK", "medium")],
         )
 
-    def test_missing_summary_is_an_error(self):
-        with self.assertRaises(ValueError):
-            health.parse("IEE341I HZSPROC NOT ACTIVE")
+    def test_anything_but_a_complete_list_is_an_error(self):
+        whole = fixture("ck.txt")
+        for output in (
+            "ZCK FAILED CK panel rc=8 COMMAND NOT AUTHORIZED\n",
+            "",
+            "ZCK CHECKS 0 EXCEPTIONS 0\n",
+            whole.replace("EXCEPTIONS 3", "EXCEPTIONS 4"),
+            whole.replace("EXCEPTION-HIGH", "EXCEPTION-SEVERE"),
+            whole.split("ZCK CHECKS")[0],
+        ):
+            with self.assertRaises(ValueError, msg=output):
+                health.parse(output)
+
+    def test_no_exceptions_is_a_valid_answer(self):
+        self.assertEqual(health.parse("ZCK CHECKS 241 EXCEPTIONS 0\n"), [])
 
 
 class Messages(unittest.TestCase):

@@ -10,7 +10,7 @@
 | F4 | alert on listed console message IDs |
 | F5 | alert when CPU, central storage or auxiliary storage use is high |
 | F6 | alert on selected RACF events from SMF (later) |
-| F7 | send alerts to one Discord channel as a bot |
+| F7 | send alerts as a Discord bot, to a channel per subject: security, health, performance |
 | F8 | run as a started task that an operator can start and stop (later for `P`) |
 
 ## Behaviour

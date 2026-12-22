@@ -1,8 +1,8 @@
 # Zentinel
 
-A small z/OS monitoring agent that posts alerts to a Discord channel. A learning project, not a product.
+A small z/OS monitoring agent that posts alerts to Discord. A learning project, not a product.
 
-It runs on z/OS UNIX with IBM Python 3.11 and ZOAU. It only reads from the system, sends only outbound HTTPS, and opens no port.
+It runs on z/OS UNIX with IBM Python 3.11, ZOAU and SDSF. It only reads from the system, sends only outbound HTTPS, and opens no port.
 
 ## What it watches
 
@@ -10,7 +10,7 @@ It runs on z/OS UNIX with IBM Python 3.11 and ZOAU. It only reads from the syste
 |---|---|---|
 | `spool` | `$D SPOOLDEF` | spool use passes a threshold |
 | `tasks` | `D A,ALL` | a task on the watch list is not active |
-| `health` | `F HZSPROC,DISPLAY,CHECKS,EXCEPTIONS` | a medium or high check exception appears or clears |
+| `health` (off by default) | the SDSF `CK` panel (`host/health-checks.rexx`) | a medium or high check exception appears or clears |
 | `messages` | SYSLOG through `pcon` | a listed message ID is logged |
 | `resources` | `D ASM`, two control blocks | CPU, central or auxiliary storage is high |
 
@@ -32,7 +32,7 @@ RACF events from SMF are planned, not built.
 ```sh
 # on the workstation
 python -m unittest discover -s tests -t .
-python scripts/deploy.py /u/zentinel/app      # Git Bash: prefix MSYS_NO_PATHCONV=1
+python scripts/deploy.py ZENTDEV@<host> /u/zentinel/app   # Git Bash: prefix MSYS_NO_PATHCONV=1
 
 # on z/OS, sends nothing
 cd /u/zentinel/app

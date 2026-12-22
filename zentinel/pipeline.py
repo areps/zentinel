@@ -8,7 +8,7 @@ import json
 import os
 import time
 
-from .alerts import SEVERITIES, Alert
+from .alerts import SEVERITIES, Alert, topic_of
 
 SEEN_SECONDS = 3600  # pcon returns 10 minutes, so an hour is ample
 MAX_PENDING = 500
@@ -38,8 +38,8 @@ class Pipeline:
         # UTC, because a started task's time zone depends on how it was started.
         return time.strftime("%Y-%m-%d %H:%M:%SZ", time.gmtime(self.clock()))
 
-    def _queue(self, status, severity, title, fields):
-        alert = Alert(status, severity, title, fields, self._stamp())
+    def _queue(self, source, status, severity, title, fields):
+        alert = Alert(status, severity, title, fields, self._stamp(), topic_of(source, fields))
         self.state["pending"].append(alert.to_dict())
         overflow = len(self.state["pending"]) - MAX_PENDING
         if overflow > 0:
@@ -64,23 +64,23 @@ class Pipeline:
         for key, item in current.items():
             known = active.get(key)
             if not quiet and (known is None or rank(item.severity) > rank(known["severity"])):
-                new.append(self._queue("raised", item.severity, item.title, item.fields))
+                new.append(self._queue(source, "raised", item.severity, item.title, item.fields))
             worst_so_far = item.severity if known is None else max(known["severity"], item.severity, key=rank)
             active[key] = {"source": source, "severity": worst_so_far, "title": item.title, "fields": item.fields}
         if quiet:
             worst = max((item.severity for item in current.values()), key=rank)
-            new.append(self._queue("raised", worst, "Standing problems at start", {"source": source, "count": len(current)}))
+            new.append(self._queue(source, "raised", worst, "Standing problems at start", {"source": source, "count": len(current)}))
 
         for key in [k for k, v in active.items() if v["source"] == source and k not in current]:
             gone = active.pop(key)
-            new.append(self._queue("cleared", "info", gone["title"], gone["fields"]))
+            new.append(self._queue(source, "cleared", "info", gone["title"], gone["fields"]))
 
         seen = self.state["seen"]
         for key in [k for k, when in seen.items() if now - when > SEEN_SECONDS]:
             del seen[key]
         for event in events:
             if event.key not in seen:
-                new.append(self._queue("event", event.severity, event.title, event.fields))
+                new.append(self._queue(source, "event", event.severity, event.title, event.fields))
             seen[event.key] = now
         return new
 
@@ -92,17 +92,19 @@ class Pipeline:
             self.state["active"][key] = {
                 "source": key, "severity": "medium", "title": "Collector is not working", "fields": fields,
             }
-            return [self._queue("raised", "medium", "Collector is not working", fields)]
+            return [self._queue(key, "raised", "medium", "Collector is not working", fields)]
         return []
 
     def source_recovered(self, source):
         gone = self.state["active"].pop(f"collector:{source}", None)
         if gone:
-            return [self._queue("cleared", "info", gone["title"], gone["fields"])]
+            return [self._queue(gone["source"], "cleared", "info", gone["title"], gone["fields"])]
         return []
 
     def pending(self):
         return [Alert.from_dict(item) for item in self.state["pending"]]
 
-    def delivered(self, count):
-        del self.state["pending"][:count]
+    def delivered(self, alerts):
+        pending = self.state["pending"]
+        for alert in alerts:
+            del pending[next(n for n, item in enumerate(pending) if Alert.from_dict(item) == alert)]
