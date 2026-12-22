@@ -26,7 +26,7 @@ def parse(output):
 def collect(settings, run=zos.health_checks):
     wanted = settings["severities"]
     conditions = [
-        Condition(f"health:{owner}:{check}", severity, "Health Checker exception", {"owner": owner, "check": check})
+        Condition(f"health:{owner}:{check}", severity, f"Health check {owner} {check} found a problem")
         for owner, check, severity in parse(run())
         if severity in wanted
     ]

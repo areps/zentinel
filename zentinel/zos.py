@@ -7,6 +7,7 @@ refuses everything else. It also runs one fixed REXX exec that only reads.
 
 import os
 import subprocess
+import tempfile
 
 ALLOWED_COMMANDS = (
     "$D SPOOLDEF",
@@ -46,6 +47,29 @@ def operator_command(command, timeout=60):
 def health_checks(timeout=60):
     """Health Checker exceptions, read from SDSF. No console command."""
     return _run([HEALTH_EXEC], timeout)
+
+
+# Read-only report: DCOLLECT lists volumes and their space, and changes nothing.
+DCOLLECT = "  DCOLLECT OUTFILE(OUTFILE) VOLUMES(*) NODATAINFO\n"
+
+
+def volume_records(timeout=300):
+    """Binary DCOLLECT volume records. IDCAMS needs mvscmdauth (authorized)."""
+    with tempfile.TemporaryDirectory() as folder:
+        report = os.path.join(folder, "volumes.bin")
+        argv = [
+            "mvscmdauth", "--pgm=idcams", "--sysin=stdin", "--sysprint=*",
+            f"--outfile={report},recfm=vb,lrecl=32756,blksize=32760,filedata=binary",
+        ]
+        try:
+            done = subprocess.run(argv, input=DCOLLECT.encode("ascii"), capture_output=True, timeout=timeout)
+        except (OSError, subprocess.TimeoutExpired) as error:
+            raise CommandError(f"mvscmdauth failed: {type(error).__name__}") from error
+        # 4 and 8 mean that some volume could not be read; the others are reported.
+        if done.returncode not in (0, 4, 8) or not os.path.exists(report):
+            raise CommandError(f"DCOLLECT ended with return code {done.returncode}")
+        with open(report, "rb") as handle:
+            return handle.read()
 
 
 def console_log(timeout=120):

@@ -2,6 +2,7 @@
   "system_alias": "DEVLPAR",
   "interval_seconds": 120,
   "state_dir": "/u/zentinel/var",
+  "limits": { "repeat_minutes": 60, "clear_after": 3, "max_per_hour": 20 },
   "discord": {
     "channel_id": "000000000000000000",
     "token_file": "/u/zentinel/secrets/discord.token",
@@ -9,6 +10,7 @@
   },
   "collectors": {
     "spool": { "enabled": true, "warn_percent": 80, "high_percent": 90 },
+    "dasd": { "enabled": true, "warn_percent": 85, "high_percent": 95, "ignore": [] },
     "tasks": {
       "enabled": true,
       "watch": ["JES2", "RACF", "TCPIP", "NET", "TSO", "SDSF", "HZSPROC", "RRS", "VLF", "LLA", "RMF"]
@@ -16,6 +18,7 @@
     "health": { "enabled": false, "severities": ["medium", "high"] },
     "messages": {
       "enabled": true,
+      "include_text": true,
       "message_ids": {
         "ICH408I": "high",
         "IEA995I": "high",

@@ -53,13 +53,22 @@ def read_cpu_and_storage(read=_bytes_at):
     return cpu, round(100 * (pool - available) / pool, 1)
 
 
+TITLES = {
+    "cpu": "CPU is {}% busy",
+    "central": "Central storage is {}% used",
+    "aux": "Auxiliary storage is {}% full (fullest local page data set)",
+}
+
+
 def evaluate(values, settings):
     conditions = []
     for name, percent in values.items():
-        if percent >= settings[f"{name}_percent"]:
-            conditions.append(
-                Condition(f"resource:{name}", "medium", "High resource use", {"metric": name, "used_percent": percent})
-            )
+        limit = settings[f"{name}_percent"]
+        if percent >= limit:
+            title = TITLES[name].format(percent)
+            fields = {"alert_at": f"{limit}%"}
+            # CPU and real storage jump around: report them only when they stay high.
+            conditions.append(Condition(f"resource:{name}", "medium", title, fields, 1 if name == "aux" else 3))
     return conditions
 
 

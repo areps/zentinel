@@ -1,29 +1,58 @@
 # Architecture
 
-```
-started task ZENTINEL -> BPXBATSL -> host/run.sh -> python3 -m zentinel
+![Zentinel architecture](architecture.png)
 
-every interval:
-  collectors (spool, tasks, health, messages, resources)
-        | conditions (true now)      | events (happened once)
-        v                            v
-  pipeline: compare with state.json, decide what is new or cleared
-        v
-  alerts.log (record)  ->  pending queue  ->  Discord (HTTPS out)
-```
+Source of the picture: [architecture.drawio](architecture.drawio).
+
+## How it starts
+
+The started task `ZENTINEL` runs `BPXBATSL`, which runs `host/run.sh` under `/bin/sh`. The script sets the environment, because a started task does not read `/etc/profile`. It then starts `python3 -m zentinel` with the settings file `/u/zentinel/zentinel.json`.
+
+## One cycle
+
+1. Each enabled collector reads one source. A collector that fails does not stop the others.
+2. A collector returns **conditions** (true now, such as a full volume) and **events** (happened once, such as a console message).
+3. The pipeline compares them with `state.json` and decides what is new, cleared or repeated. The rules are in [No spam](../README.md#no-spam).
+4. New alerts are appended to `alerts.log`, and the state is saved.
+5. Alerts that wait are sent to Discord, to the channel for their subject. The state is saved again.
+6. Zentinel waits `interval_seconds`, and checks for the stop file every second.
+
+An alert that cannot be sent stays in the queue and is tried again in the next cycle. The queue holds 500 alerts. If it is full, the oldest ones are dropped and the job log says how many.
 
 ## Modules
 
-| File | Job |
+| File in `zentinel/` | Job |
 |---|---|
-| `zos.py` | the only place that runs commands; holds the allowed list and the one REXX exec |
-| `collectors/*.py` | read one source, parse it, apply thresholds |
-| `pipeline.py` | de-duplicate, detect cleared problems, queue |
-| `discord.py` | format, batch, send, handle rate limits |
+| `__main__.py` | the loop, stop handling, delivery, local log, dry run |
 | `config.py` | load and check the JSON settings |
-| `__main__.py` | the loop, stop handling, dry run |
+| `zos.py` | the only place that runs commands and programs |
+| `collectors/*.py` | read one source, parse it, apply limits |
+| `alerts.py` | the alert types, and which subject an alert belongs to |
+| `pipeline.py` | find new and cleared problems, limit repeats, queue |
+| `discord.py` | build the cards, batch them, send, handle rate limits |
 
-A collector is one function: `collect(settings)` returns `(conditions, events)` or raises.
+A collector is one function: `collect(settings)` returns `(conditions, events)` or raises an error. It raises when it cannot read its source, so a broken source is never taken to mean "all is well".
+
+## What runs on z/OS
+
+| Collector | What `zos.py` runs |
+|---|---|
+| `spool`, `tasks`, `resources` | `opercmd` with `$D SPOOLDEF`, `D A,ALL` or `D ASM`; no other command is accepted |
+| `messages` | `pcon -r`, which returns the last 10 minutes of SYSLOG |
+| `health` | `host/health-checks.rexx`, which reads the SDSF `CK` panel |
+| `dasd` | `mvscmdauth` running IDCAMS with `DCOLLECT ... VOLUMES(*) NODATAINFO`, into a temporary file |
+
+`resources` also reads CPU and central storage from two z/OS control blocks in memory, without a command.
+
+## Files it keeps
+
+All are in `state_dir` (`/u/zentinel/var` in the example settings).
+
+| File | What |
+|---|---|
+| `state.json` | active problems, events already seen, counters, alerts not yet sent |
+| `alerts.log` | one JSON line per alert; it grows until you empty it |
+| `stop` | you create it to stop the agent; Zentinel removes it |
 
 ## Choices and why
 
@@ -32,16 +61,19 @@ A collector is one function: `collect(settings)` returns `(conditions, events)` 
 | Standard library only | nothing to install on z/OS |
 | `opercmd` and `pcon` from ZOAU | simplest supported way to run commands and read SYSLOG from USS |
 | Commands run with an argument list, not a shell | a shell would expand `$D` |
+| `DCOLLECT` for disk space | one read-only report gives the space of every online volume, SMS or not |
 | Health results from the SDSF `CK` panel | READ is enough; `F HZSPROC,DISPLAY` needs `UPDATE`, which also allows changing checks |
 | `D A,ALL`, not `D A,L` | `D A,L` omits system address spaces such as `HZSPROC` |
-| Python files UTF-8, settings ISO8859-1, shell scripts EBCDIC | a UTF-8 shell script fails under the z/OS shell |
-| UTC timestamps | a started task may have no time zone set |
 | CPU and storage from control blocks | no command returns CPU percent; each block is checked before use |
+| Python files UTF-8, settings ISO8859-1, `host/` files EBCDIC | a UTF-8 shell script fails under the z/OS shell |
+| UTC timestamps | a started task may have no time zone set |
 
 ## Limits
 
-* One cycle takes about 30 seconds, mostly in `opercmd` and `pcon` (about 6 seconds each).
+* A cycle takes tens of seconds, mostly in `opercmd` and `pcon` (about 6 seconds each). `DCOLLECT` took about 7 seconds for 26 volumes. The wait of `interval_seconds` comes on top.
 * Each cycle's commands appear in SYSLOG.
 * `pcon -r` covers 10 minutes. With an interval near that, or after a long stop, messages can be missed.
 * The CPU figure is the system resource manager's view, not an RMF report.
-* A program can write a message that looks like a system message. Those with the `+` marker are labelled unverified; absence of the marker is not proof.
+* A volume that `DCOLLECT` marks with an error is skipped. If it had an alert, it is reported as resolved.
+* A program can write a message that looks like a system message. Those with the `+` or `@` marker are labelled unverified. No marker is not proof.
+* There is no heartbeat. Silence can mean "all is well" or "not running".

@@ -5,6 +5,7 @@ import json
 from .alerts import SEVERITIES, TOPICS
 from .collectors import ALL
 from .collectors.tasks import JOB_NAME
+from .pipeline import LIMITS
 
 REQUIRED = ("system_alias", "interval_seconds", "state_dir", "collectors", "discord")
 
@@ -26,14 +27,28 @@ def check(config):
         raise ConfigError(f"missing settings: {', '.join(missing)}")
     if type(config["interval_seconds"]) is not int or config["interval_seconds"] < 30:
         raise ConfigError("interval_seconds must be a whole number, at least 30")
+    limits = config.get("limits", {})
+    if not isinstance(limits, dict) or any(name not in LIMITS for name in limits):
+        raise ConfigError(f"limits may only name: {', '.join(LIMITS)}")
+    if not all(type(value) is int and value >= 1 for value in limits.values()):
+        raise ConfigError("every limit must be a whole number, at least 1")
     collectors = config["collectors"]
     if not isinstance(collectors, dict) or not all(isinstance(value, dict) for value in collectors.values()):
         raise ConfigError("collectors, and each collector in it, must be JSON objects")
     if not isinstance(collectors.get("messages", {}).get("message_ids", {}), dict):
         raise ConfigError("messages.message_ids must be a JSON object")
+    if not isinstance(collectors.get("messages", {}).get("include_text", False), bool):
+        raise ConfigError("messages.include_text must be true or false")
     wanted = collectors.get("health", {}).get("severities", [])
     if not isinstance(wanted, list) or any(value not in SEVERITIES for value in wanted):
         raise ConfigError(f"health.severities must be a list of: {', '.join(SEVERITIES)}")
+    dasd = collectors.get("dasd")
+    if dasd is not None and dasd.get("enabled", True):
+        if not all(type(dasd.get(name)) is int for name in ("warn_percent", "high_percent")):
+            raise ConfigError("dasd needs whole numbers warn_percent and high_percent")
+        ignore = dasd.get("ignore", [])
+        if not isinstance(ignore, list) or not all(isinstance(value, str) for value in ignore):
+            raise ConfigError("dasd.ignore must be a list of volume names or patterns")
     unknown = [name for name in collectors if name not in ALL]
     if unknown:
         raise ConfigError(f"unknown collectors: {', '.join(unknown)}")

@@ -20,6 +20,14 @@ RDEFINE STARTED ZENTINEL.* OWNER(SYS1) +
   STDATA(USER(ZENTSTC) GROUP(ZENTGRP) TRUSTED(NO) PRIVILEGED(NO))
 SETROPTS RACLIST(STARTED) REFRESH
 
+/* WARNING: the permits below let an ID drive an operator console.   */
+/* A console can have MASTER authority, so RACF command profiles are */
+/* what stops other commands. Make sure that backstop profiles such  */
+/* as MVS.** and JES2.** with UACC(NONE) cover them. Only ZENTSTC,   */
+/* which nobody can log on with, gets the permits. For dry runs as   */
+/* ZENTDEV, permit ZENTDEV the same profiles and delete those        */
+/* permits again when you have finished testing.                     */
+
 /* 3. The two consoles behind opercmd. ZOAU checks MVS.MCSOPER.ZOAU, */
 /* and SDSF then activates a console named after the user ID (first   */
 /* four characters and four digits, ZENT0000 here).                  */
@@ -31,19 +39,19 @@ SETROPTS RACLIST(STARTED) REFRESH
 /* value in UACC() instead. If a profile you are about to define     */
 /* already exists, skip its RDEFINE and do not delete it later.      */
 RDEFINE OPERCMDS MVS.MCSOPER.ZOAU FROM(MVS.MCSOPER.*) UACC(NONE)
-PERMIT MVS.MCSOPER.ZOAU CLASS(OPERCMDS) ID(ZENTGRP) ACCESS(READ)
+PERMIT MVS.MCSOPER.ZOAU CLASS(OPERCMDS) ID(ZENTSTC) ACCESS(READ)
 RDEFINE OPERCMDS MVS.MCSOPER.ZENT* OWNER(SYS1) UACC(NONE)
-PERMIT MVS.MCSOPER.ZENT* CLASS(OPERCMDS) ID(ZENTGRP) ACCESS(READ)
+PERMIT MVS.MCSOPER.ZENT* CLASS(OPERCMDS) ID(ZENTSTC) ACCESS(READ)
 
 /* 4. SDSF, which opercmd uses, and display commands only. These are */
 /* the profile names on the system this was written on; use RLIST to */
 /* find yours. READ on a command profile allows display commands.    */
 /* WARNING: they allow ALL MVS and JES2 displays, not only the three */
 /* that Zentinel issues.                                             */
-PERMIT ISF.CONNECT.* CLASS(SDSF) ID(ZENTGRP) ACCESS(READ)
-PERMIT ISFOPER.SYSTEM CLASS(SDSF) ID(ZENTGRP) ACCESS(READ)
-PERMIT MVS.DISPLAY.** CLASS(OPERCMDS) ID(ZENTGRP) ACCESS(READ)
-PERMIT JES2.* CLASS(OPERCMDS) ID(ZENTGRP) ACCESS(READ)
+PERMIT ISF.CONNECT.* CLASS(SDSF) ID(ZENTSTC) ACCESS(READ)
+PERMIT ISFOPER.SYSTEM CLASS(SDSF) ID(ZENTSTC) ACCESS(READ)
+PERMIT MVS.DISPLAY.** CLASS(OPERCMDS) ID(ZENTSTC) ACCESS(READ)
+PERMIT JES2.* CLASS(OPERCMDS) ID(ZENTSTC) ACCESS(READ)
 SETROPTS RACLIST(OPERCMDS SDSF) REFRESH
 
 /* 5. Health Checker results, read from the SDSF CK panel. FROM keeps */
@@ -51,18 +59,22 @@ SETROPTS RACLIST(OPERCMDS SDSF) REFRESH
 /* MODIFY command is needed. CK also asks XFACILIT HZS.sysname.*; if  */
 /* your system protects those, permit READ on them too.               */
 RDEFINE SDSF ISFCMD.ODSP.HCHECKER.* FROM(ISF*) UACC(NONE)
-PERMIT ISFCMD.ODSP.HCHECKER.* CLASS(SDSF) ID(ZENTGRP) ACCESS(READ)
+PERMIT ISFCMD.ODSP.HCHECKER.* CLASS(SDSF) ID(ZENTSTC) ACCESS(READ)
 SETROPTS RACLIST(SDSF) REFRESH
 
 /* Anything else: run the dry run as ZENTDEV, read the ICH408I        */
 /* messages, and permit exactly that.                                 */
 
-/* 6. File ownership, from a USS shell with superuser authority:      */
-/*   chown -R ZENTDEV:ZENTGRP /u/zentinel                            */
-/*   mkdir -p /u/zentinel/var /u/zentinel/secrets                    */
-/*   chown -R ZENTSTC:ZENTGRP /u/zentinel/var /u/zentinel/secrets    */
-/*   chmod 770 /u/zentinel/var      (the group can create the stop   */
-/*   chmod 700 /u/zentinel/secrets   file; only ZENTSTC reads token) */
+/* 6. File ownership, from a USS shell with superuser authority.     */
+/* /u/zentinel itself belongs to the superuser, so that ZENTDEV      */
+/* cannot rename or replace the directories inside it.               */
+/*   cd /u/zentinel                                                  */
+/*   mkdir -p app dev var secrets .ssh                               */
+/*   chown -R ZENTDEV:ZENTGRP app dev .ssh                           */
+/*   chown -R ZENTSTC:ZENTGRP var secrets                            */
+/*   chown 0 /u/zentinel;   chmod 755 /u/zentinel                    */
+/*   chmod 700 .ssh secrets        (only ZENTSTC reads the token)    */
+/*   chmod 770 var      (the group can create the stop file)         */
 
 /* To undo:                                                           */
 /*   RDELETE STARTED ZENTINEL.*     SETROPTS RACLIST(STARTED) REFRESH */
@@ -71,8 +83,8 @@ SETROPTS RACLIST(SDSF) REFRESH
 /*   Only if you defined them here (otherwise PERMIT ... DELETE):    */
 /*     RDELETE OPERCMDS MVS.MCSOPER.ZOAU                             */
 /*     RDELETE SDSF ISFCMD.ODSP.HCHECKER.*                           */
-/*   PERMIT ISF.CONNECT.* CLASS(SDSF) ID(ZENTGRP) DELETE             */
-/*   PERMIT ISFOPER.SYSTEM CLASS(SDSF) ID(ZENTGRP) DELETE            */
-/*   PERMIT MVS.DISPLAY.** CLASS(OPERCMDS) ID(ZENTGRP) DELETE        */
-/*   PERMIT JES2.* CLASS(OPERCMDS) ID(ZENTGRP) DELETE                */
+/*   PERMIT ISF.CONNECT.* CLASS(SDSF) ID(ZENTSTC) DELETE             */
+/*   PERMIT ISFOPER.SYSTEM CLASS(SDSF) ID(ZENTSTC) DELETE            */
+/*   PERMIT MVS.DISPLAY.** CLASS(OPERCMDS) ID(ZENTSTC) DELETE        */
+/*   PERMIT JES2.* CLASS(OPERCMDS) ID(ZENTSTC) DELETE                */
 /*   SETROPTS RACLIST(OPERCMDS SDSF) REFRESH                         */

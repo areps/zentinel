@@ -15,12 +15,13 @@ def parse(output):
 
 def evaluate(percent, settings):
     if percent >= settings["high_percent"]:
-        severity = "high"
+        severity, limit = "high", settings["high_percent"]
     elif percent >= settings["warn_percent"]:
-        severity = "medium"
+        severity, limit = "medium", settings["warn_percent"]
     else:
         return []
-    return [Condition("spool", severity, "JES2 spool is filling up", {"used_percent": round(percent, 1)})]
+    title = f"JES2 spool is {round(percent, 1)}% full"
+    return [Condition("spool", severity, title, {"alert_at": f"{limit}%"})]
 
 
 def collect(settings, run=zos.operator_command):

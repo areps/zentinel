@@ -1,6 +1,7 @@
 """The main loop. Run with: python3 -m zentinel --config /path/zentinel.json"""
 
 import argparse
+import contextlib
 import json
 import logging
 import os
@@ -14,6 +15,7 @@ from .collectors import ALL
 from .pipeline import Pipeline
 
 log = logging.getLogger("zentinel")
+MAX_LOG_BYTES = 5_000_000  # then alerts.log becomes alerts.log.1
 
 
 def collect_once(settings, pipeline, collectors=ALL):
@@ -40,7 +42,8 @@ def deliver(settings, pipeline, sender):
         queues.setdefault(channels.get(alert.topic), []).append(alert)  # None: the default channel
     refused = None
     for channel, alerts in queues.items():
-        for text, count in discord.batches(alerts, settings["system_alias"]):
+        # Build every message first: the loop below shortens the list.
+        for text, count in list(discord.batches(alerts, settings["system_alias"])):
             try:
                 sent = sender.send(text, channel)
             except discord.FatalSendError as error:
@@ -62,6 +65,8 @@ def deliver(settings, pipeline, sender):
 
 def record(path, alerts):
     """The local alert log is the record of truth; Discord is only a notification."""
+    if os.path.exists(path) and os.path.getsize(path) > MAX_LOG_BYTES:
+        os.replace(path, f"{path}.1")
     descriptor = os.open(path, os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o600)
     with os.fdopen(descriptor, "a", encoding="utf-8") as handle:
         for alert in alerts:
@@ -91,7 +96,8 @@ def main(argv=None):
         os.remove(state_path)
     if os.path.exists(stop_file) and not (args.dry_run or args.once):
         os.remove(stop_file)  # left over from an earlier run
-    pipeline = Pipeline(state_path)
+    # A dry run is one pass, so it shows problems that a real run would first watch for a while.
+    pipeline = Pipeline(state_path, limits=settings.get("limits"), immediate=args.dry_run)
 
     sender = None
     if not args.dry_run:
@@ -103,6 +109,8 @@ def main(argv=None):
             log.error("discord: %s", error)
             return 8
 
+    if args.dry_run and hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(errors="backslashreplace")  # not every code page has the marks
     stopping = threading.Event()
     for number in (signal.SIGTERM, signal.SIGINT):
         signal.signal(number, lambda *_: stopping.set())
@@ -115,15 +123,22 @@ def main(argv=None):
                 print(f"{alert.topic:<11} {discord.format_alert(alert, settings['system_alias'])}")
             log.info("dry run: %d alerts, nothing sent", len(new))
         else:
-            record(os.path.join(state_dir, "alerts.log"), new)
-            pipeline.save()  # queued alerts survive a failure while sending
+            try:
+                record(os.path.join(state_dir, "alerts.log"), new)
+                pipeline.save()  # queued alerts survive a failure while sending
+            except OSError as error:  # for example a full file system: still send
+                log.error("cannot write in %s: %s", state_dir, error)
             try:
                 deliver(settings, pipeline, sender)
             except (OSError, discord.FatalSendError) as error:
                 log.error("discord: %s", error)
-                pipeline.save()
+                with contextlib.suppress(OSError):
+                    pipeline.save()
                 return 8
-            pipeline.save()
+            try:
+                pipeline.save()
+            except OSError as error:
+                log.error("cannot write in %s: %s", state_dir, error)
         if args.once:
             break
         # A stop file lets an operator or developer end the agent cleanly.

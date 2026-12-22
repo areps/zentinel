@@ -4,10 +4,10 @@
 //* Start:  S ZENTINEL                                                *
 //* Stop:   create the file /u/zentinel/var/stop                      *
 //*         (P ZENTINEL is not handled yet; C ZENTINEL also works)    *
-//* NOT YET RUN AS A STARTED TASK. See docs/tasks.md.                 *
+//* The token file must be in place first. See docs/setup.md.         *
 //*-------------------------------------------------------------------*
 //AGENT    EXEC PGM=BPXBATSL,REGION=0M,TIME=NOLIMIT,
-//             PARM='PGM /u/zentinel/app/host/run.sh'
+//             PARM='PGM /bin/sh /u/zentinel/app/host/run.sh'
 //STDOUT   DD SYSOUT=*
 //STDERR   DD SYSOUT=*
 //         PEND

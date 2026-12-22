@@ -1,0 +1,179 @@
+<mxfile>
+  <diagram id="architecture" name="Architecture">
+    <mxGraphModel dx="1920" dy="1180" grid="1" gridSize="10" page="0" background="#ffffff" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+
+        <mxCell id="title" value="Zentinel architecture" style="text;html=1;align=left;verticalAlign=middle;fontSize=24;fontStyle=1;fontColor=#1a1a1a;" vertex="1" parent="1">
+          <mxGeometry x="20" y="10" width="500" height="40" as="geometry" />
+        </mxCell>
+
+        <mxCell id="zos" value="z/OS system (development)" style="rounded=0;whiteSpace=wrap;html=1;container=1;collapsible=0;fillColor=none;strokeColor=#666666;strokeWidth=2;verticalAlign=top;align=left;spacingLeft=12;spacingTop=4;fontSize=16;fontStyle=1;fontColor=#333333;" vertex="1" parent="1">
+          <mxGeometry x="20" y="60" width="1275" height="890" as="geometry" />
+        </mxCell>
+
+        <mxCell id="sources" value="Data sources (read only)" style="rounded=0;whiteSpace=wrap;html=1;container=1;collapsible=0;fillColor=#f5f5f5;strokeColor=#999999;verticalAlign=top;fontSize=14;fontStyle=1;fontColor=#333333;spacingTop=4;" vertex="1" parent="zos">
+          <mxGeometry x="20" y="80" width="300" height="624" as="geometry" />
+        </mxCell>
+        <mxCell id="s_syslog" value="&lt;b&gt;SYSLOG&lt;/b&gt;&lt;br&gt;last 10 minutes, read by pcon -r" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#666666;fontSize=13;" vertex="1" parent="sources">
+          <mxGeometry x="15" y="40" width="270" height="64" as="geometry" />
+        </mxCell>
+        <mxCell id="s_spool" value="&lt;b&gt;JES2 spool&lt;/b&gt;&lt;br&gt;$D SPOOLDEF (opercmd)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#666666;fontSize=13;" vertex="1" parent="sources">
+          <mxGeometry x="15" y="124" width="270" height="64" as="geometry" />
+        </mxCell>
+        <mxCell id="s_tasks" value="&lt;b&gt;Active tasks&lt;/b&gt;&lt;br&gt;D A,ALL (opercmd)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#666666;fontSize=13;" vertex="1" parent="sources">
+          <mxGeometry x="15" y="208" width="270" height="64" as="geometry" />
+        </mxCell>
+        <mxCell id="s_dasd" value="&lt;b&gt;Disk volumes&lt;/b&gt; (SMS and non-SMS)&lt;br&gt;IDCAMS DCOLLECT via mvscmdauth" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#666666;fontSize=13;" vertex="1" parent="sources">
+          <mxGeometry x="15" y="292" width="270" height="64" as="geometry" />
+        </mxCell>
+        <mxCell id="s_aux" value="&lt;b&gt;Auxiliary storage&lt;/b&gt;&lt;br&gt;D ASM (opercmd)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#666666;fontSize=13;" vertex="1" parent="sources">
+          <mxGeometry x="15" y="376" width="270" height="64" as="geometry" />
+        </mxCell>
+        <mxCell id="s_cpu" value="&lt;b&gt;CPU and central storage&lt;/b&gt;&lt;br&gt;read from z/OS control blocks" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#666666;fontSize=13;" vertex="1" parent="sources">
+          <mxGeometry x="15" y="460" width="270" height="64" as="geometry" />
+        </mxCell>
+        <mxCell id="s_health" value="&lt;b&gt;Health Checker&lt;/b&gt; (off by default)&lt;br&gt;SDSF CK panel, read by a REXX exec" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#666666;dashed=1;fontSize=13;" vertex="1" parent="sources">
+          <mxGeometry x="15" y="544" width="270" height="64" as="geometry" />
+        </mxCell>
+
+        <mxCell id="stc" value="Zentinel started task (S ZENTINEL, user ZENTSTC): BPXBATSL, host/run.sh, python3 -m zentinel" style="rounded=0;whiteSpace=wrap;html=1;container=1;collapsible=0;fillColor=none;strokeColor=#6c8ebf;strokeWidth=2;verticalAlign=top;align=left;spacingLeft=12;spacingTop=4;fontSize=14;fontStyle=1;fontColor=#1f3d66;" vertex="1" parent="zos">
+          <mxGeometry x="410" y="40" width="845" height="680" as="geometry" />
+        </mxCell>
+        <mxCell id="collectors" value="Collectors, then wait 120 s" style="rounded=0;whiteSpace=wrap;html=1;container=1;collapsible=0;fillColor=#dae8fc;strokeColor=#6c8ebf;verticalAlign=top;fontSize=14;fontStyle=1;spacingTop=4;" vertex="1" parent="stc">
+          <mxGeometry x="20" y="40" width="220" height="624" as="geometry" />
+        </mxCell>
+        <mxCell id="c_messages" value="&lt;b&gt;messages&lt;/b&gt;&lt;br&gt;listed message IDs" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#6c8ebf;fontSize=13;" vertex="1" parent="collectors">
+          <mxGeometry x="15" y="40" width="190" height="64" as="geometry" />
+        </mxCell>
+        <mxCell id="c_spool" value="&lt;b&gt;spool&lt;/b&gt;&lt;br&gt;percent full" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#6c8ebf;fontSize=13;" vertex="1" parent="collectors">
+          <mxGeometry x="15" y="124" width="190" height="64" as="geometry" />
+        </mxCell>
+        <mxCell id="c_tasks" value="&lt;b&gt;tasks&lt;/b&gt;&lt;br&gt;watch list is active" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#6c8ebf;fontSize=13;" vertex="1" parent="collectors">
+          <mxGeometry x="15" y="208" width="190" height="64" as="geometry" />
+        </mxCell>
+        <mxCell id="c_dasd" value="&lt;b&gt;dasd&lt;/b&gt;&lt;br&gt;percent full per volume" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#6c8ebf;fontSize=13;" vertex="1" parent="collectors">
+          <mxGeometry x="15" y="292" width="190" height="64" as="geometry" />
+        </mxCell>
+        <mxCell id="c_resources" value="&lt;b&gt;resources&lt;/b&gt;&lt;br&gt;CPU, central and&lt;br&gt;auxiliary storage" style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#6c8ebf;fontSize=13;" vertex="1" parent="collectors">
+          <mxGeometry x="15" y="376" width="190" height="148" as="geometry" />
+        </mxCell>
+        <mxCell id="c_health" value="&lt;b&gt;health&lt;/b&gt; (off by default)&lt;br&gt;check exceptions" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#6c8ebf;dashed=1;fontSize=13;" vertex="1" parent="collectors">
+          <mxGeometry x="15" y="544" width="190" height="64" as="geometry" />
+        </mxCell>
+
+        <mxCell id="pipeline" value="&lt;b style=&quot;font-size:15px&quot;&gt;Pipeline&lt;/b&gt;&lt;br&gt;&lt;br&gt;report new or worse problems,&lt;br&gt;and when they are resolved&lt;br&gt;&lt;br&gt;&lt;b&gt;Repeat limit&lt;/b&gt;&lt;br&gt;same event: counted for 60 min&lt;br&gt;&lt;br&gt;&lt;b&gt;Rate limit&lt;/b&gt;&lt;br&gt;20 message cards an hour&lt;br&gt;&lt;br&gt;pending queue" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=13;" vertex="1" parent="stc">
+          <mxGeometry x="350" y="180" width="220" height="280" as="geometry" />
+        </mxCell>
+        <mxCell id="sender" value="&lt;b style=&quot;font-size:15px&quot;&gt;Delivery to Discord&lt;/b&gt;&lt;br&gt;&lt;br&gt;picks the channel&lt;br&gt;by subject&lt;br&gt;&lt;br&gt;HTTPS out only,&lt;br&gt;TLS 1.2 or later,&lt;br&gt;certificate verified&lt;br&gt;&lt;br&gt;no inbound port" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=13;" vertex="1" parent="stc">
+          <mxGeometry x="640" y="180" width="180" height="280" as="geometry" />
+        </mxCell>
+
+        <mxCell id="f_app" value="&lt;b&gt;/u/zentinel/app&lt;/b&gt;&lt;br&gt;program and host/ scripts" style="shape=document;size=0.15;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#666666;fontSize=13;" vertex="1" parent="zos">
+          <mxGeometry x="210" y="770" width="200" height="84" as="geometry" />
+        </mxCell>
+        <mxCell id="f_config" value="&lt;b&gt;zentinel.json&lt;/b&gt;&lt;br&gt;settings, no secrets" style="shape=document;size=0.15;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#666666;fontSize=13;" vertex="1" parent="zos">
+          <mxGeometry x="445" y="770" width="190" height="84" as="geometry" />
+        </mxCell>
+        <mxCell id="f_state" value="&lt;b&gt;state.json&lt;/b&gt;&lt;br&gt;active problems,&lt;br&gt;counters, queue" style="shape=document;size=0.15;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#666666;fontSize=13;" vertex="1" parent="zos">
+          <mxGeometry x="715" y="770" width="145" height="84" as="geometry" />
+        </mxCell>
+        <mxCell id="f_log" value="&lt;b&gt;alerts.log&lt;/b&gt;&lt;br&gt;record of every&lt;br&gt;alert" style="shape=document;size=0.15;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#666666;fontSize=13;" vertex="1" parent="zos">
+          <mxGeometry x="885" y="770" width="145" height="84" as="geometry" />
+        </mxCell>
+        <mxCell id="f_token" value="&lt;b&gt;discord.token&lt;/b&gt;&lt;br&gt;bot token, mode 600,&lt;br&gt;owner only" style="shape=document;size=0.15;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#666666;fontSize=13;" vertex="1" parent="zos">
+          <mxGeometry x="1055" y="770" width="170" height="84" as="geometry" />
+        </mxCell>
+
+        <mxCell id="discord" value="Discord API" style="rounded=0;whiteSpace=wrap;html=1;container=1;collapsible=0;fillColor=#e1d5e7;strokeColor=#9673a6;verticalAlign=top;fontSize=15;fontStyle=1;spacingTop=6;" vertex="1" parent="1">
+          <mxGeometry x="1450" y="280" width="220" height="280" as="geometry" />
+        </mxCell>
+        <mxCell id="ch_security" value="&lt;b&gt;#security&lt;/b&gt;&lt;br&gt;RACF messages" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#9673a6;fontSize=13;" vertex="1" parent="discord">
+          <mxGeometry x="20" y="46" width="180" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="ch_health" value="&lt;b&gt;#health&lt;/b&gt;&lt;br&gt;tasks, abends, checks" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#9673a6;fontSize=13;" vertex="1" parent="discord">
+          <mxGeometry x="20" y="122" width="180" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="ch_performance" value="&lt;b&gt;#performance&lt;/b&gt;&lt;br&gt;spool, disks, CPU, storage" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#9673a6;fontSize=13;" vertex="1" parent="discord">
+          <mxGeometry x="20" y="198" width="180" height="60" as="geometry" />
+        </mxCell>
+
+        <mxCell id="person" value="&lt;b&gt;Person who reacts&lt;/b&gt;&lt;br&gt;reads the card,&lt;br&gt;acts on the system" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#333333;strokeWidth=2;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="1780" y="375" width="170" height="90" as="geometry" />
+        </mxCell>
+
+        <mxCell id="dev" value="Development path" style="rounded=0;whiteSpace=wrap;html=1;container=1;collapsible=0;fillColor=none;strokeColor=#999999;dashed=1;verticalAlign=top;align=left;spacingLeft=12;spacingTop=4;fontSize=14;fontStyle=1;fontColor=#333333;" vertex="1" parent="1">
+          <mxGeometry x="20" y="1045" width="1275" height="120" as="geometry" />
+        </mxCell>
+        <mxCell id="d_ws" value="&lt;b&gt;Workstation&lt;/b&gt;&lt;br&gt;code and unit tests" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#666666;fontSize=13;" vertex="1" parent="dev">
+          <mxGeometry x="210" y="36" width="200" height="64" as="geometry" />
+        </mxCell>
+        <mxCell id="d_git" value="&lt;b&gt;git&lt;/b&gt;&lt;br&gt;local repository" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#666666;fontSize=13;" vertex="1" parent="dev">
+          <mxGeometry x="520" y="36" width="180" height="64" as="geometry" />
+        </mxCell>
+        <mxCell id="d_github" value="&lt;b&gt;GitHub&lt;/b&gt;&lt;br&gt;repository" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#666666;fontSize=13;" vertex="1" parent="dev">
+          <mxGeometry x="810" y="36" width="200" height="64" as="geometry" />
+        </mxCell>
+
+        <mxCell id="e_syslog" style="endArrow=block;endFill=1;html=1;rounded=0;strokeColor=#555555;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="s_syslog" target="c_messages">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_spool" style="endArrow=block;endFill=1;html=1;rounded=0;strokeColor=#555555;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="s_spool" target="c_spool">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_tasks" style="endArrow=block;endFill=1;html=1;rounded=0;strokeColor=#555555;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="s_tasks" target="c_tasks">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_dasd" style="endArrow=block;endFill=1;html=1;rounded=0;strokeColor=#555555;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="s_dasd" target="c_dasd">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_aux" style="endArrow=block;endFill=1;html=1;rounded=0;strokeColor=#555555;exitX=1;exitY=0.5;entryX=0;entryY=0.2162;" edge="1" parent="1" source="s_aux" target="c_resources">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_cpu" style="endArrow=block;endFill=1;html=1;rounded=0;strokeColor=#555555;exitX=1;exitY=0.5;entryX=0;entryY=0.7838;" edge="1" parent="1" source="s_cpu" target="c_resources">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_health" style="endArrow=block;endFill=1;html=1;rounded=0;strokeColor=#555555;dashed=1;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="s_health" target="c_health">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <mxCell id="e_collect" value="what is&lt;br&gt;wrong now,&lt;br&gt;new events" style="endArrow=block;endFill=1;html=1;rounded=0;strokeColor=#1f3d66;strokeWidth=2;fontSize=12;labelBackgroundColor=#ffffff;exitX=1;exitY=0.4487;entryX=0;entryY=0.5;" edge="1" parent="1" source="collectors" target="pipeline">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_alerts" value="alerts" style="endArrow=block;endFill=1;html=1;rounded=0;strokeColor=#1f3d66;strokeWidth=2;fontSize=12;labelBackgroundColor=#ffffff;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="pipeline" target="sender">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_https" value="HTTPS POST&lt;br&gt;outbound only" style="endArrow=block;endFill=1;html=1;rounded=0;strokeColor=#1f3d66;strokeWidth=2;fontSize=12;labelBackgroundColor=#ffffff;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="sender" target="discord">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_notify" value="alert cards" style="endArrow=block;endFill=1;html=1;rounded=0;strokeColor=#1f3d66;strokeWidth=2;fontSize=12;labelBackgroundColor=#ffffff;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="discord" target="person">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <mxCell id="e_config" value="read at start" style="endArrow=block;endFill=1;html=1;rounded=0;strokeColor=#555555;fontSize=12;labelBackgroundColor=#ffffff;exitX=0.5;exitY=0;entryX=0.1538;entryY=1;" edge="1" parent="1" source="f_config" target="stc">
+          <mxGeometry x="0" relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_state" value="load, save" style="endArrow=block;startArrow=block;startFill=1;endFill=1;html=1;rounded=0;strokeColor=#555555;fontSize=12;labelBackgroundColor=#ffffff;exitX=0.125;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="pipeline" target="f_state">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_log" value="append (main loop)" style="endArrow=block;endFill=1;html=1;rounded=0;strokeColor=#555555;fontSize=12;labelBackgroundColor=#ffffff;exitX=0.8977;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="pipeline" target="f_log">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_token" value="read token" style="endArrow=block;endFill=1;html=1;rounded=0;strokeColor=#555555;fontSize=12;labelBackgroundColor=#ffffff;exitX=0.5;exitY=0;entryX=0.5;entryY=1;" edge="1" parent="1" source="f_token" target="sender">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <mxCell id="e_deploy" value="scripts/deploy.py&lt;br&gt;over SFTP and SSH" style="endArrow=block;endFill=1;html=1;rounded=0;strokeColor=#555555;strokeWidth=2;fontSize=12;labelBackgroundColor=#ffffff;exitX=0.5;exitY=0;entryX=0.5;entryY=0.92;entryPerimeter=0;" edge="1" parent="1" source="d_ws" target="f_app">
+          <mxGeometry x="-0.3" relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_commit" value="commit" style="endArrow=block;endFill=1;html=1;rounded=0;strokeColor=#555555;fontSize=12;labelBackgroundColor=#ffffff;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="d_ws" target="d_git">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_push" value="push" style="endArrow=block;endFill=1;html=1;rounded=0;strokeColor=#555555;fontSize=12;labelBackgroundColor=#ffffff;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="d_git" target="d_github">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

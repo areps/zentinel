@@ -2,18 +2,21 @@
 
 ## Done
 
-- [x] Collectors: spool, tasks, health, messages, resources
+- [x] Collectors: spool, tasks, health, messages, resources, disk volumes
 - [x] Pipeline, local log, retry queue
+- [x] Repeat limits, with unit tests
 - [x] Discord sender, used with a real token
 - [x] Unit tests pass on the workstation and on z/OS
 - [x] Deploy to `/u/zentinel/app`; dry run on z/OS
-
-## Next
-
 - [x] Create the two user IDs and the `STARTED` profile (`host/racf-setup.txt`)
 - [x] Dry run as `ZENTDEV` with no failed collector and no `ICH408I`
 - [x] Create the Discord bot; store the development token; send real alerts
-- [ ] Start as a started task (`host/ZENTINEL.jcl`); stop with the stop file
+- [x] Install the procedure (`host/ZENTINEL.jcl`) and start it as a started task
+
+## Next
+
+- [ ] Run the repeat limits and disk volume alerts inside the started task
+- [ ] Stop the started task with the stop file
 - [ ] Heartbeat message, so that silence can be told apart from "all is well"
 
 ## Later

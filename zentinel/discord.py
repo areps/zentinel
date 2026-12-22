@@ -1,16 +1,25 @@
 """Send alerts to Discord channels as a bot, over verified HTTPS only."""
 
+import calendar
 import http.client
 import json
 import os
+import re
 import ssl
 import time
 
 from . import __version__
 
 HOST = "discord.com"
-LIMIT = 2000  # characters in one message
-MARKS = {"info": "INFO", "low": "LOW", "medium": "MEDIUM", "high": "HIGH"}
+# Components V2 message limits: https://docs.discord.com/developers/components/reference
+TEXT_LIMIT, COMPONENT_LIMIT = 4000, 40
+FLAGS = (1 << 15) | (1 << 2)  # components V2; no link previews
+CONTAINER, TEXT = 17, 10
+MARKS = {"info": "\U0001F535", "low": "\U0001F7E1", "medium": "\U0001F7E0", "high": "\U0001F534"}
+COLOURS = {"info": 0x3498DB, "low": 0xF1C40F, "medium": 0xE67E22, "high": 0xED4245}
+RESOLVED, GREEN = "\u2705", 0x57F287
+DETAILS = ("volume", "free", "user", "step", "resource", "access", "why", "profile", "code")  # one line each
+SUMMARISED = ("user", "step", "resource", "code")  # any of these: the raw text is not shown
 
 
 class FatalSendError(RuntimeError):
@@ -30,32 +39,75 @@ def read_token(path):
     return token
 
 
+def escape(value):
+    """Make a value from the system plain text: no formatting, links or mentions."""
+    return re.sub(r"([\\`*_~|<>\[\]()#@:-])", r"\\\1", " ".join(str(value).split())[:300])
+
+
+def parts(alert):
+    """(mark, title, details, raw text, small print) of one alert, unescaped."""
+    if alert.status == "cleared":
+        return RESOLVED, f"Resolved: {alert.title}", [], None, []
+    fields = alert.fields
+    details = [(name.title(), fields[name]) for name in DETAILS if name in fields]
+    text = None if any(name in fields for name in SUMMARISED) else fields.get("text")
+    skip = {"text", "message_id", *DETAILS}
+    small = [f"{'log' if name == 'system_time' else name.replace('_', ' ')} {value}" for name, value in fields.items() if name not in skip]
+    return MARKS[alert.severity], alert.title, details, text, small
+
+
 def format_alert(alert, system):
-    details = ", ".join(f"{name}={value}" for name, value in alert.fields.items())
-    line = f"[{MARKS[alert.severity]}] {system} {alert.status}: {alert.title}"
+    """Plain-text form, for dry runs."""
+    mark, title, details, text, small = parts(alert)
+    lines = [f"{mark} {title} ({system})", *(f"    {label}: {value}" for label, value in details)]
+    if text:
+        lines.extend(f"    | {line}" for line in text.split("\n"))
+    lines.append("    " + " | ".join([*small, alert.time]))
+    return "\n".join(lines)
+
+
+def when(stamp):
+    """Discord shows this in the reader's own time zone."""
+    try:
+        return f"<t:{calendar.timegm(time.strptime(stamp, '%Y-%m-%d %H:%M:%SZ'))}:f>"
+    except ValueError:
+        return escape(stamp)
+
+
+def container(alert, system):
+    """One alert as a coloured card."""
+    mark, title, details, text, small = parts(alert)
+    children = [{"type": TEXT, "content": f"### {mark} {escape(title)}"}]
     if details:
-        line += f" ({details})"
-    # Backticks would break out of the code block used below.
-    return f"{alert.time} {line}".replace("`", "'")[: LIMIT - 10]
+        children.append({"type": TEXT, "content": "\n".join(f"**{label}:** {escape(value)}" for label, value in details)})
+    if text:
+        children.append({"type": TEXT, "content": "```\n" + text.replace("`", "'")[:1000] + "\n```"})
+    footer = [escape(system), *(escape(item) for item in small), when(alert.time)]
+    children.append({"type": TEXT, "content": "-# " + " \u00b7 ".join(footer)})
+    colour = GREEN if alert.status == "cleared" else COLOURS[alert.severity]
+    return {"type": CONTAINER, "accent_color": colour, "components": children}
 
 
 def batches(alerts, system):
-    """Group alerts into messages. Yields (text, number_of_alerts)."""
-    lines, size = [], 0
+    """Group alerts into messages. Yields (components, number_of_alerts)."""
+    cards, characters, components = [], 0, 0
     for alert in alerts:
-        line = format_alert(alert, system)
-        if lines and size + len(line) + 1 > LIMIT - 8:
-            yield "```\n" + "\n".join(lines) + "\n```", len(lines)
-            lines, size = [], 0
-        lines.append(line)
-        size += len(line) + 1
-    if lines:
-        yield "```\n" + "\n".join(lines) + "\n```", len(lines)
+        card = container(alert, system)
+        length = sum(len(child.get("content", "")) for child in card["components"])
+        count = 1 + len(card["components"])
+        if cards and (characters + length > TEXT_LIMIT or components + count > COMPONENT_LIMIT):
+            yield cards, len(cards)
+            cards, characters, components = [], 0, 0
+        cards.append(card)
+        characters += length
+        components += count
+    if cards:
+        yield cards, len(cards)
 
 
-def payload(text):
+def payload(components):
     # An empty "parse" list means no message can ping a user, a role or everyone.
-    return {"content": text, "allowed_mentions": {"parse": []}}
+    return {"components": components, "flags": FLAGS, "allowed_mentions": {"parse": []}}
 
 
 def message_path(channel_id):
@@ -74,14 +126,14 @@ class Sender:
         self.sleep = sleep
         self.connect = connect or (lambda: http.client.HTTPSConnection(HOST, context=self.context, timeout=30))
 
-    def send(self, text, channel_id=None):
+    def send(self, components, channel_id=None):
         """True if delivered, False to retry later. http.client follows no redirects."""
         headers = {
             "Authorization": f"Bot {read_token(self.token_file)}",
             "Content-Type": "application/json",
             "User-Agent": f"DiscordBot (https://github.com/zentinel, {__version__})",
         }
-        body = json.dumps(payload(text)).encode("utf-8")
+        body = json.dumps(payload(components)).encode("utf-8")
         path = message_path(channel_id or self.default_channel)
         for _ in range(3):
             connection = self.connect()

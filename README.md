@@ -1,20 +1,118 @@
 # Zentinel
 
-A small z/OS monitoring agent that posts alerts to Discord. A learning project, not a product.
+A small z/OS monitoring agent that posts alerts to Discord. It is a learning project on a development system, not a product.
 
-It runs on z/OS UNIX with IBM Python 3.11, ZOAU and SDSF. It only reads from the system, sends only outbound HTTPS, and opens no port.
+It runs as a started task in z/OS UNIX. It is written in Python 3.11 with the standard library only, and uses ZOAU and SDSF to read from the system. It changes nothing on z/OS, sends only outbound HTTPS, and opens no port.
 
-## What it watches
+## Architecture
 
-| Collector | Source | Alerts when |
-|---|---|---|
-| `spool` | `$D SPOOLDEF` | spool use passes a threshold |
-| `tasks` | `D A,ALL` | a task on the watch list is not active |
-| `health` (off by default) | the SDSF `CK` panel (`host/health-checks.rexx`) | a medium or high check exception appears or clears |
-| `messages` | SYSLOG through `pcon` | a listed message ID is logged |
-| `resources` | `D ASM`, two control blocks | CPU, central or auxiliary storage is high |
+![Zentinel architecture](docs/architecture.png)
+
+To edit the picture, open its draw.io source, [docs/architecture.drawio](docs/architecture.drawio). The design is explained in [docs/architecture.md](docs/architecture.md).
+
+Every cycle, Zentinel reads the system, compares the result with what it saw before, writes new alerts to a local log, and sends them to Discord.
+
+## What is monitored
+
+| Collector | What | Data source | Alerts when (example settings) |
+|---|---|---|---|
+| `spool` | JES2 spool use | `$D SPOOLDEF` | 80% (medium), 90% (high) |
+| `dasd` | space on each online disk volume, SMS and non-SMS | IDCAMS `DCOLLECT` | 85% (medium), 95% (high) |
+| `tasks` | started tasks on a watch list | `D A,ALL` | a task is not active (high) |
+| `messages` | listed console message IDs, such as RACF `ICH408I` | SYSLOG, through `pcon` | a listed message is logged |
+| `resources` | CPU | a z/OS control block | 90% or more, 3 checks in a row |
+| `resources` | central storage | a z/OS control block | 90% or more, 3 checks in a row |
+| `resources` | auxiliary storage | `D ASM` | the fullest local page data set is 50% or more |
+| `health` (off) | IBM Health Checker exceptions | the SDSF `CK` panel | a medium or high exception appears |
+
+The limits come from [config/zentinel.example.json](config/zentinel.example.json). You can change them in your own settings file.
 
 RACF events from SMF are planned, not built.
+
+## What an alert looks like
+
+Each alert is one coloured card. This example uses made-up names and is shown as plain text:
+
+```
+[red]  RACF blocked DEMOUSR
+User: EXAMPLE USER, group DEMOGRP
+Resource: DEMO.PAYROLL.DATA (DATASET)
+Access: wanted READ, has NONE
+Why: INSUFFICIENT ACCESS AUTHORITY
+Profile: DEMO.**
+DEVSYS · job TSU00000 · log 10:00:03 · date and time of the alert
+```
+
+When a standing problem goes away, a green card says `Resolved:` and the title of the problem.
+
+## No spam
+
+| Rule | What happens | Default |
+|---|---|---|
+| Standing problem | One card when it starts, and one more only if it reaches a new, worse severity | |
+| Cleared problem | One `Resolved` card, after the problem has stayed away for several checks | `clear_after`: 3 |
+| Short spike | CPU and central storage must stay high for 3 checks in a row | |
+| Many problems at first start | A collector with more than 3 standing problems on its first run sends one summary card | |
+| Repeated event | The same message again (same ID and text, apart from times) is only counted. One card gives the count later | `repeat_minutes`: 60 |
+| Flood | Messages get a limited number of cards an hour for each subject and severity. One card says how many were held back. Standing problems are never held | `max_per_hour`: 20 |
+| Broken collector | One card after it has failed 3 times in a row, resolved after `clear_after` good checks | |
+
+`Resolved` cards are never held back. Cards that are ready at the same time are sent together in as few Discord messages as possible. The three settings are in the `limits` block of the settings file.
+
+## Quick start
+
+You need z/OS with IBM Open Enterprise SDK for Python 3.11, ZOAU, SDSF and SSH, outbound HTTPS to `discord.com`, and someone with RACF authority. The full steps are in [docs/setup.md](docs/setup.md).
+
+1. Create the user IDs and permits ([host/racf-setup.txt](host/racf-setup.txt)).
+2. Test and deploy from your workstation:
+
+   ```sh
+   python -m unittest discover -s tests -t .
+   python scripts/deploy.py ZENTDEV@<host> /u/zentinel/app   # Git Bash: prefix MSYS_NO_PATHCONV=1
+   ```
+
+3. On z/OS, do a dry run. It prints the alerts and sends nothing:
+
+   ```sh
+   cd /u/zentinel/app
+   ZENTINEL_CONFIG=$PWD/config/zentinel.example.json ./host/run.sh --once --dry-run
+   ```
+
+4. Create the Discord bot, the settings file and the token file.
+5. Copy [host/ZENTINEL.jcl](host/ZENTINEL.jcl) to a PROCLIB as member `ZENTINEL`.
+
+## Start and stop
+
+| Action | How |
+|---|---|
+| Start | `S ZENTINEL` |
+| Stop | create the stop file: `touch /u/zentinel/var/stop` |
+| Cancel | `C ZENTINEL` |
+
+`P ZENTINEL` is not handled. The stop file has not yet been tried on the started task. See [Operate](docs/setup.md#operate) and [Troubleshoot](docs/setup.md#troubleshoot).
+
+## Security
+
+* The started task runs as `ZENTSTC`, a protected user ID that nobody can log on with.
+* The program issues only a fixed list of display commands and read-only programs. Nothing from the settings becomes part of a command.
+* The bot token is in a file that only its owner can read. It is never in the source, the JCL or the logs.
+* With the example settings, console message text goes to Discord. It holds user IDs and resource names. Set `messages.include_text` to `false` to stop this.
+* Cards also carry names from your system, such as job names, volume serials and storage group names.
+* Cards cannot ping anyone. HTTPS certificates and host names are verified.
+* The RACF permits in the example go to the started task's ID only. They allow all MVS and JES2 display commands, not only the ones Zentinel issues.
+* `ZENTDEV` owns the program files. Whoever can use `ZENTDEV` can change what the started task runs, and so can also reach the token. That is acceptable for a development system. For anything else, keep the program in a directory that only a superuser can change.
+
+The rules are listed in [docs/requirements.md](docs/requirements.md#security).
+
+## Documents
+
+| Document | What it holds |
+|---|---|
+| [docs/setup.md](docs/setup.md) | install, settings, operation, troubleshooting, words used |
+| [docs/architecture.md](docs/architecture.md) | how it works and why |
+| [docs/requirements.md](docs/requirements.md) | what it shall do |
+| [docs/test-cases.md](docs/test-cases.md) | what has been tested, and what has not |
+| [docs/tasks.md](docs/tasks.md) | done, next and later |
 
 ## Layout
 
@@ -22,21 +120,11 @@ RACF events from SMF are planned, not built.
 |---|---|
 | `zentinel/` | the program |
 | `tests/` | unit tests, standard library only |
-| `config/zentinel.example.json` | settings, including the watch lists |
-| `host/` | launcher, started task JCL, RACF and SMF notes |
-| `scripts/deploy.py` | copies everything to `/u/zentinel/app` |
-| `docs/` | requirements, design, tasks, tests, setup |
+| `config/` | example settings |
+| `host/` | launcher, started task JCL, Health Checker exec, RACF and SMF notes |
+| `scripts/deploy.py` | copies the program to z/OS |
+| `docs/` | the documents above |
 
-## Quick start
+## License
 
-```sh
-# on the workstation
-python -m unittest discover -s tests -t .
-python scripts/deploy.py ZENTDEV@<host> /u/zentinel/app   # Git Bash: prefix MSYS_NO_PATHCONV=1
-
-# on z/OS, sends nothing
-cd /u/zentinel/app
-ZENTINEL_CONFIG=$PWD/config/zentinel.example.json ./host/run.sh --once --dry-run
-```
-
-To send real alerts, follow [docs/setup.md](docs/setup.md).
+[MIT](LICENSE).

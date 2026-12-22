@@ -16,4 +16,5 @@ export SSL_CERT_FILE=/etc/cacert.pem
 
 APP=$(cd "$(dirname "$0")/.." && pwd)
 export PYTHONPATH="$APP"
-exec python3 -m zentinel --config "${ZENTINEL_CONFIG:-/u/zentinel/zentinel.json}" "$@"
+cd "$APP" || exit 8
+exec python3 -P -s -m zentinel --config "${ZENTINEL_CONFIG:-/u/zentinel/zentinel.json}" "$@"

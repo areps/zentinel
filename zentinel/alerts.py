@@ -8,7 +8,7 @@ TOPICS = ("security", "health", "performance")  # each can have its own channel
 
 def topic_of(source, fields):
     """Which subject an alert belongs to, from its collector and message ID."""
-    if source in ("spool", "resources"):
+    if source in ("spool", "resources", "dasd"):
         return "performance"
     message_id = fields.get("message_id", "")
     if message_id.startswith(("ICH", "IRR")):
@@ -29,6 +29,7 @@ class Condition:
     severity: str
     title: str
     fields: dict = field(default_factory=dict)
+    raise_after: int = 1  # passes in a row before it is reported
 
 
 @dataclass
@@ -39,11 +40,16 @@ class Event:
     severity: str
     title: str
     fields: dict = field(default_factory=dict)
+    group: str = ""  # events with the same group count as repeats of each other
 
 
 @dataclass
 class Alert:
-    """What actually leaves the system. Only allow-listed, low-sensitivity values."""
+    """One notification.
+
+    With messages.include_text on, fields also hold console message text, which has
+    user IDs and resource names.
+    """
 
     status: str  # "raised", "cleared" or "event"
     severity: str
